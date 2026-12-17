@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@import "@fontsource-variable/atkinson-hyperlegible-next";
+
+@theme {
+  --font-sans: "Atkinson Hyperlegible Next Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-sky: #bcd3ff;
+  --color-petal: #3e66cc;
+  --color-sun: #f5c52b;
+  --color-ink: #16244d;
+  --color-quiet: #4c5878;
+  --color-line: #8b98bb;
+  --color-action: #2447a8;
+  --color-action-dark: #193480;
+  --color-alarm: #a8241c;
+}
+
+@layer base {
+  html { color-scheme: light; background: #fff; color: var(--color-ink); font-size: 106.25%; -webkit-text-size-adjust: 100%; }
+  body { line-height: 1.55; }
+  h1 { font-size: 1.85rem; line-height: 1.15; font-weight: 750; text-wrap: balance; }
+  @media (min-width: 64rem) { h1 { font-size: 2.35rem; } }
+  :focus-visible { outline: 3px solid var(--color-action); outline-offset: 3px; border-radius: 4px; }
+  button:not(:disabled) { cursor: pointer; }
+}
+
+/* The only movement: a new screen settles in, and petals open as a form is filled in. */
+@keyframes settle { from { opacity: 0; transform: translateY(10px); } }
+.settle { animation: settle 0.28s ease-out; }
+.petal { transition: scale 0.45s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.3s; transform-box: view-box; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

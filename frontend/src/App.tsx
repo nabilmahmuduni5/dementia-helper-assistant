@@ -1,0 +1,35 @@
+import type { ReactNode } from "react";
+import { Navigate, Route, Routes } from "react-router";
+import { Shell } from "./components/Shell.tsx";
+import { useLogin } from "./lib/login.tsx";
+import { Account } from "./pages/Account.tsx";
+import { DeleteAccount } from "./pages/DeleteAccount.tsx";
+import { ForgotPassword, NewPassword } from "./pages/ForgotPassword.tsx";
+import { Login } from "./pages/Login.tsx";
+import { Notice } from "./pages/Notice.tsx";
+import { Register } from "./pages/Register.tsx";
+import { Welcome } from "./pages/Welcome.tsx";
+
+/** Sends each person to the right place: visitors to the start, new users to the notice, everyone else to their account. */
+function For({ who, children }: { who: "visitor" | "new" | "user"; children: ReactNode }) {
+  const { user } = useLogin();
+  const now = !user ? "visitor" : user.noticeAcceptedAt ? "user" : "new";
+  if (now === who) return children;
+  return <Navigate to={{ visitor: "/", new: "/before-you-start", user: "/account" }[now]} replace />;
+}
+
+export const App = () => (
+  <Routes>
+    <Route element={<Shell />}>
+      <Route index element={<For who="visitor"><Welcome /></For>} />
+      <Route path="register" element={<For who="visitor"><Register /></For>} />
+      <Route path="login" element={<For who="visitor"><Login /></For>} />
+      <Route path="forgot-password" element={<For who="visitor"><ForgotPassword /></For>} />
+      <Route path="new-password" element={<NewPassword />} />
+      <Route path="before-you-start" element={<For who="new"><Notice /></For>} />
+      <Route path="account" element={<For who="user"><Account /></For>} />
+      <Route path="delete-account" element={<For who="user"><DeleteAccount /></For>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Route>
+  </Routes>
+);
