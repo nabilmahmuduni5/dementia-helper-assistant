@@ -22,8 +22,11 @@ async function send(method: string, url: string, body?: unknown) {
   try {
     return await fetch(url, {
       method,
-      headers: { ...(body !== undefined && { "Content-Type": "application/json" }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: {
+        ...(body instanceof Blob ? { "Content-Type": body.type } : body !== undefined && { "Content-Type": "application/json" }),
+        ...(accessToken && { Authorization: `Bearer ${accessToken}` }),
+      },
+      body: body === undefined ? undefined : body instanceof Blob ? body : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "OFFLINE", "There is no connection. Check your internet and try again.");
@@ -53,14 +56,22 @@ export const post = <T = void>(path: string, body: unknown = {}) => request<T>("
 // Release 2: checks
 export type ForWhom = "me" | "other" | "example";
 export interface CaseInfo { id: string; code: string; forWhom: ForWhom }
-export interface CheckSummary { id: string; createdAt: string; type: "mri"; result: "signs" | "noClearSigns"; case: CaseInfo }
+export type CheckType = "mri" | "speech";
+export type Status = "processing" | "done" | "failed";
+export interface CheckSummary { id: string; createdAt: string; type: CheckType; status: Status; result: "signs" | "noClearSigns" | null; case: CaseInfo }
+export interface SpeechInputs { seconds: number; speechSeconds: number; consentAt: string; english: true }
 export interface Check extends CheckSummary {
-  inputs: MriInputs;
+  progress: number;
+  stage: string;
+  failReason: string;
+  inputs: MriInputs & SpeechInputs;
   filledInputs: string[];
   warnings: string[];
-  probability: number;
+  probability: number | null;
   topReasons: { input: string; direction: "raises" | "lowers" }[];
   modelVersion: string;
 }
 export interface About { version: string; people: number; visits: number; adShare: number; auc: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number }
-export interface CheckAnswer { check: Check; about: About }
+export interface SpeechAbout { version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number }
+export interface CheckAnswer { check: Check; about: About & SpeechAbout }
+export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "LOAD_FAILED" };

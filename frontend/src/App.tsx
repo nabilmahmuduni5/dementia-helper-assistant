@@ -11,6 +11,7 @@ import { MriCheck } from "./pages/MriCheck.tsx";
 import { Notice } from "./pages/Notice.tsx";
 import { Register } from "./pages/Register.tsx";
 import { Result } from "./pages/Result.tsx";
+import { SpeechCheck } from "./pages/SpeechCheck.tsx";
 import { Welcome } from "./pages/Welcome.tsx";
 
 /** Sends each person to the right place: visitors to the start, new users to the notice, everyone else to their account. */
@@ -33,6 +34,7 @@ export const App = () => (
       <Route path="account" element={<For who="user"><Account /></For>} />
       <Route path="check/new" element={<For who="user"><CheckFor /></For>} />
       <Route path="check/mri" element={<For who="user"><MriCheck /></For>} />
+      <Route path="check/speech" element={<For who="user"><SpeechCheck /></For>} />
       <Route path="checks/:id" element={<For who="user"><Result /></For>} />
       <Route path="delete-account" element={<For who="user"><DeleteAccount /></For>} />
       <Route path="*" element={<Navigate to="/" replace />} />

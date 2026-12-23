@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+.pytest_cache/
+# Made from ADReSSo data: never commit until the data owner allows it
+model/*.json
+tests/test-speech-model.json

@@ -1,6 +1,7 @@
 import { connectDatabase, LOCAL_URIS, mongoose } from "@app/database";
 import { createApp } from "./app.ts";
 import { config } from "./config.ts";
+import { failInterruptedChecks } from "./services/speech.ts";
 
 createApp().listen(config.PORT);
 
@@ -18,4 +19,5 @@ for (let tries = 0; ; tries++) {
     await new Promise((r) => setTimeout(r, config.MONGODB_URI ? 10_000 : 1_000));
   }
 }
+await failInterruptedChecks();
 console.log("READY. Open http://localhost:5173");

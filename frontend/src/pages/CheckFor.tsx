@@ -2,40 +2,56 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { Screen } from "../components/Shell.tsx";
 import { Button, ButtonLink, Choices } from "../components/ui.tsx";
-import type { ForWhom } from "../lib/api.ts";
+import type { CheckType, ForWhom } from "../lib/api.ts";
 
-// FR-06 and FR-09: who the check is for. A name is never asked.
+// FR-06 and FR-09: which check, and who it is for. A name is never asked.
 export function CheckFor() {
   const navigate = useNavigate();
+  const [type, setType] = useState<CheckType | null>(null);
   const [forWhom, setForWhom] = useState<ForWhom | null>(null);
   const [agreed, setAgreed] = useState(false);
-  const [error, setError] = useState<string>();
-  const [consentError, setConsentError] = useState<string>();
+  const [errors, setErrors] = useState<{ type?: string; forWhom?: string; consent?: string }>({});
   const go = () => {
-    if (!forWhom) return setError("Choose one.");
-    if (forWhom === "other" && !agreed) return setConsentError("Check someone else only if they agreed to it.");
-    navigate("/check/mri", { state: { forWhom, consent: forWhom === "other" } });
+    const e = {
+      type: type ? undefined : "Choose one.",
+      forWhom: forWhom ? undefined : "Choose one.",
+      consent: forWhom === "other" && !agreed ? "Check someone else only if they agreed to it." : undefined,
+    };
+    setErrors(e);
+    if (e.type || e.forWhom || e.consent) return;
+    navigate(type === "speech" ? "/check/speech" : "/check/mri", { state: { forWhom, consent: forWhom === "other" } });
   };
+  const people: { value: ForWhom; label: string; text?: string }[] = [
+    { value: "me", label: "Me" },
+    { value: "other", label: "Someone else", text: "For example a parent you are helping." },
+  ];
+  if (type === "mri") people.push({ value: "example", label: "Just try it", text: "With invented example numbers that belong to nobody." });
   return (
-    <Screen title="Who is this check for?" petals={forWhom ? 5 : 2} text={<p>We never ask for a name. Each person gets a code, such as C-0001.</p>}>
-      <Choices<ForWhom>
-        legend="Choose one"
-        value={forWhom}
-        onChange={(v) => { setForWhom(v); setError(undefined); }}
-        error={error}
+    <Screen title="Start a check" petals={Number(!!type) * 2 + Number(!!forWhom) * 3} text={<p>We never ask for a name. Each person gets a code, such as C-0001.</p>}>
+      <Choices<CheckType>
+        legend="Which check?"
+        value={type}
+        onChange={(v) => { setType(v); if (v === "speech" && forWhom === "example") setForWhom(null); setErrors({ ...errors, type: undefined }); }}
+        error={errors.type}
         options={[
-          { value: "me", label: "Me" },
-          { value: "other", label: "Someone else", text: "For example a parent you are helping." },
-          { value: "example", label: "Just try it", text: "With invented example numbers that belong to nobody." },
+          { value: "speech", label: "Speech check", text: "Describe a picture aloud for 1 to 2 minutes. You only need a microphone." },
+          { value: "mri", label: "MRI check", text: "Enter numbers from a brain scan report." },
         ]}
+      />
+      <Choices<ForWhom>
+        legend="Who is it for?"
+        value={forWhom}
+        onChange={(v) => { setForWhom(v); setErrors({ ...errors, forWhom: undefined }); }}
+        error={errors.forWhom}
+        options={people}
       />
       {forWhom === "other" && (
         <div>
           <label className="flex cursor-pointer items-start gap-3 rounded-lg border-2 border-line px-4 py-3">
-            <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setConsentError(undefined); }} className="mt-1 size-5 shrink-0 accent-action" />
+            <input type="checkbox" checked={agreed} onChange={(e) => { setAgreed(e.target.checked); setErrors({ ...errors, consent: undefined }); }} className="mt-1 size-5 shrink-0 accent-action" />
             <span>This person knows about this check and agreed to it.</span>
           </label>
-          {consentError && <p role="alert" className="mt-1.5 font-bold text-alarm">{consentError}</p>}
+          {errors.consent && <p role="alert" className="mt-1.5 font-bold text-alarm">{errors.consent}</p>}
         </div>
       )}
       <Button onClick={go}>Continue</Button>

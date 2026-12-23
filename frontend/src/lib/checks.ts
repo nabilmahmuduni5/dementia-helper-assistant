@@ -19,3 +19,8 @@ export const inTen = (share: number) => `about ${Math.round(share * 10)} in 10`;
 export const oneIn = (share: number) => `about 1 in ${Math.round(1 / share)}`;
 
 export type { Check };
+
+export const TYPE_NAME = { mri: "MRI check", speech: "Speech check" } as const;
+/** What a check in the list says about itself */
+export const shortText = (c: { status: string; result: "signs" | "noClearSigns" | null }) =>
+  c.status === "processing" ? "Being checked…" : c.status === "failed" ? "Could not be checked" : RESULT_SHORT[c.result!];

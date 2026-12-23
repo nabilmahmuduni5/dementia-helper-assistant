@@ -3,7 +3,7 @@ import { useNavigate } from "react-router";
 import { Screen } from "../components/Shell.tsx";
 import { Button, ButtonLink, Card, dateText, Problem, TextLink } from "../components/ui.tsx";
 import { post, request, type CheckSummary } from "../lib/api.ts";
-import { RESULT_SHORT, whoText } from "../lib/checks.ts";
+import { shortText, TYPE_NAME, whoText } from "../lib/checks.ts";
 import { useLogin } from "../lib/login.tsx";
 import { useSubmit } from "../lib/useSubmit.ts";
 
@@ -34,8 +34,8 @@ export function Account() {
             {checks.map((c) => (
               <li key={c.id}>
                 <Card to={`/checks/${c.id}`}>
-                  <span className="block font-bold">{RESULT_SHORT[c.result]}</span>
-                  <span className="block text-quiet">MRI check, {dateText(c.createdAt)}. {whoText(c.case)}</span>
+                  <span className="block font-bold">{shortText(c)}</span>
+                  <span className="block text-quiet">{TYPE_NAME[c.type]}, {dateText(c.createdAt)}. {whoText(c.case)}</span>
                 </Card>
               </li>
             ))}

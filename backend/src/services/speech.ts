@@ -1,0 +1,90 @@
+// Talks to the Python speech service (ml-service). The recording passes through in memory:
+// it is never written to disk or to the database (FR-20).
+import { CheckModel } from "@app/database";
+import { config } from "../config.ts";
+
+export interface SpeechAbout {
+  version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number;
+}
+export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "LOAD_FAILED" };
+
+const call = (path: string, init: RequestInit = {}) =>
+  fetch(config.SPEECH_SERVICE_URL + path, { ...init, headers: { ...init.headers, "x-service-key": config.SPEECH_SERVICE_KEY }, signal: AbortSignal.timeout(20_000) });
+
+interface ModelInfo {
+  version: string; training: { speakers: number }; metrics: { auc: number; accuracy: number };
+  result: { cutoff: number; foundSignsInAD: number; foundSignsInCN: number };
+}
+const toAbout = (i: ModelInfo): SpeechAbout => ({
+  version: i.version, speakers: i.training.speakers, auc: i.metrics.auc, accuracy: i.metrics.accuracy,
+  cutoff: i.result.cutoff, foundSignsInAD: i.result.foundSignsInAD, foundSignsInCN: i.result.foundSignsInCN,
+});
+
+export async function speechStatus(): Promise<SpeechStatus> {
+  try {
+    const r = await call("/status");
+    if (!r.ok) return { available: false, reason: "OFF" };
+    const s = (await r.json()) as { ready: boolean; loading: boolean; problem: string | null; info: ModelInfo | null };
+    if (s.ready && s.info) return { available: true, about: toAbout(s.info) };
+    if (s.loading) return { available: false, reason: "LOADING" };
+    return { available: false, reason: s.problem === "NO_MODEL" ? "NO_MODEL" : "LOAD_FAILED" };
+  } catch {
+    return { available: false, reason: "OFF" };
+  }
+}
+
+export class RecordingProblem extends Error {
+  constructor(public code: string, message: string) { super(message); }
+}
+
+/** Checks the recording at once (FR-18). Gives back the service's job id. */
+export async function startSpeechJob(wav: Buffer): Promise<{ id: string; facts: { seconds: number; speechSeconds: number } }> {
+  let r: Response;
+  try {
+    r = await call("/jobs", { method: "POST", headers: { "content-type": "audio/wav" }, body: new Uint8Array(wav) });
+  } catch {
+    throw new RecordingProblem("SPEECH_OFF", "The speech check is not running at the moment. Try again later.");
+  }
+  if (r.status === 400) {
+    const d = ((await r.json()) as { detail: { code: string; message: string } }).detail;
+    throw new RecordingProblem(d.code, d.message);
+  }
+  if (!r.ok) throw new RecordingProblem("SPEECH_OFF", "The speech check is not ready yet. Try again in a few minutes.");
+  return (await r.json()) as { id: string; facts: { seconds: number; speechSeconds: number } };
+}
+
+/** FR-19: follows the job in the background and writes its progress and result into the check. */
+export async function followSpeechJob(checkId: string, jobId: string, about: SpeechAbout) {
+  const started = Date.now();
+  const fail = (failReason: string) => CheckModel.updateOne({ _id: checkId }, { $set: { status: "failed", failReason } });
+  try {
+    for (;;) {
+      await new Promise((r) => setTimeout(r, 1000));
+      if (!(await CheckModel.exists({ _id: checkId }))) return; // deleted while it ran
+      if (Date.now() - started > 15 * 60_000) return void (await fail("This took too long. Please try again."));
+      const r = await call(`/jobs/${jobId}`);
+      if (!r.ok) return void (await fail("The speech check stopped. Please try again."));
+      const j = (await r.json()) as { state: string; stage: string; progress: number; error?: string; result?: { probability: number; modelVersion: string } };
+      if (j.state === "failed") return void (await fail(j.error ?? "The recording could not be checked. Please try again."));
+      if (j.state === "done" && j.result) {
+        await CheckModel.updateOne({ _id: checkId }, {
+          $set: {
+            status: "done", progress: 1, stage: "Done",
+            probability: j.result.probability,
+            result: j.result.probability >= about.cutoff ? "signs" : "noClearSigns",
+            modelVersion: j.result.modelVersion,
+          },
+        });
+        return;
+      }
+      await CheckModel.updateOne({ _id: checkId }, { $set: { progress: j.progress, stage: j.stage } });
+    }
+  } catch (e) {
+    console.error("Following a speech check failed:", e);
+    await fail("The speech check stopped. Please try again.").catch(() => {});
+  }
+}
+
+/** After a restart nobody follows the old jobs any more. Their recordings were only in memory, so they are gone. */
+export const failInterruptedChecks = () =>
+  CheckModel.updateMany({ status: "processing" }, { $set: { status: "failed", failReason: "The app was restarted while this check ran. Please record again." } });

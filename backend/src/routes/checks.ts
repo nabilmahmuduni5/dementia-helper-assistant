@@ -1,10 +1,11 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import { CaseModel, CheckModel, mongoose, UserModel } from "@app/database";
 import { judge, type MriInputs } from "@app/shared";
 import { z } from "zod";
 import { AppError, parse } from "../middleware/errors.ts";
 import { currentUser, requireLogin } from "../middleware/login.ts";
 import { MODEL_INFO, predictMri } from "../services/mri.ts";
+import { followSpeechJob, RecordingProblem, speechStatus, startSpeechJob } from "../services/speech.ts";
 
 const num = z.number().nullable();
 const checkSchema = z.object({
@@ -28,8 +29,12 @@ const checkOut = (k: CheckDoc, c: CaseDoc) => ({
   id: k.id as string,
   createdAt: k.createdAt,
   type: k.type,
+  status: k.status,
+  progress: k.progress,
+  stage: k.stage,
+  failReason: k.failReason,
   case: caseOut(c),
-  inputs: k.inputs as MriInputs,
+  inputs: k.inputs as Record<string, unknown>,
   filledInputs: k.filledInputs,
   warnings: k.warnings,
   probability: k.probability,
@@ -38,7 +43,7 @@ const checkOut = (k: CheckDoc, c: CaseDoc) => ({
   modelVersion: k.modelVersion,
 });
 /** What the result screen says about how well the model did in the thesis tests (FR-21). */
-const about = {
+const mriAbout = {
   version: MODEL_INFO.version,
   people: MODEL_INFO.training.people,
   visits: MODEL_INFO.training.visits,
@@ -52,6 +57,34 @@ const about = {
 const notFound = () => new AppError(404, "NOT_FOUND", "This check does not exist, or it belongs to another account.");
 const validId = (id: unknown): id is string => typeof id === "string" && mongoose.isValidObjectId(id);
 
+/** FR-06: an earlier person, or a new code. Someone else is checked only after they agreed. */
+async function findOrMakeCase(userId: mongoose.Types.ObjectId, body: { caseId?: string; forWhom?: "me" | "other" | "example"; consent?: boolean }) {
+  if (body.caseId) {
+    const found = validId(body.caseId) ? await CaseModel.findOne({ _id: body.caseId, ownerId: userId }) : null;
+    if (!found) throw new AppError(404, "NOT_FOUND", "This person's earlier checks were deleted. Start a new check.");
+    return found;
+  }
+  const forWhom = body.forWhom ?? "me";
+  if (forWhom === "other" && body.consent !== true) {
+    throw new AppError(400, "CONSENT_NEEDED", "Check someone else only if they agreed to it.", { consent: "Please confirm that this person agreed." });
+  }
+  const counted = await UserModel.findByIdAndUpdate(userId, { $inc: { caseCount: 1 } }, { returnDocument: "after" });
+  if (!counted) throw new AppError(401, "LOGIN_REQUIRED", "Please log in to continue.");
+  return CaseModel.create({
+    ownerId: userId,
+    code: `C-${String(counted.caseCount).padStart(4, "0")}`,
+    forWhom,
+    consentAt: forWhom === "other" ? new Date() : null,
+  });
+}
+
+const speechQuery = z.object({
+  caseId: z.string().optional(),
+  forWhom: z.enum(["me", "other"]).optional(),
+  consent: z.literal("yes", { error: "The speaker must agree to the recording." }),
+  english: z.literal("yes", { error: "The speech check works only in English." }),
+});
+
 export function checkRoutes() {
   const r = Router();
   r.use(requireLogin);
@@ -64,7 +97,7 @@ export function checkRoutes() {
     res.json({
       checks: checks.flatMap((k) => {
         const c = cases.get(String(k.caseId));
-        return c ? [{ id: k.id as string, createdAt: k.createdAt, type: k.type, result: k.result, case: caseOut(c) }] : [];
+        return c ? [{ id: k.id as string, createdAt: k.createdAt, type: k.type, status: k.status, result: k.result, case: caseOut(c) }] : [];
       }),
     });
   });
@@ -76,24 +109,7 @@ export function checkRoutes() {
     const { errors, warnings } = judge(body.inputs);
     if (Object.keys(errors).length) throw new AppError(400, "INVALID_INPUT", "Some values need attention.", errors as Record<string, string>);
 
-    let theCase: CaseDoc | null;
-    if (body.caseId) {
-      theCase = validId(body.caseId) ? await CaseModel.findOne({ _id: body.caseId, ownerId: user._id }) : null;
-      if (!theCase) throw new AppError(404, "NOT_FOUND", "This person's earlier checks were deleted. Start a new check.");
-    } else {
-      const forWhom = body.forWhom ?? "me";
-      if (forWhom === "other" && body.consent !== true) {
-        throw new AppError(400, "CONSENT_NEEDED", "Check someone else only if they agreed to it.", { consent: "Please confirm that this person agreed." });
-      }
-      const counted = await UserModel.findByIdAndUpdate(user._id, { $inc: { caseCount: 1 } }, { returnDocument: "after" });
-      if (!counted) throw new AppError(401, "LOGIN_REQUIRED", "Please log in to continue.");
-      theCase = await CaseModel.create({
-        ownerId: user._id,
-        code: `C-${String(counted.caseCount).padStart(4, "0")}`,
-        forWhom,
-        consentAt: forWhom === "other" ? new Date() : null,
-      });
-    }
+    const theCase = await findOrMakeCase(user._id, body);
 
     const prediction = predictMri(body.inputs);
     const check = await CheckModel.create({
@@ -105,7 +121,42 @@ export function checkRoutes() {
       modelVersion: MODEL_INFO.version,
       ...prediction,
     });
-    res.status(201).json({ check: checkOut(check, theCase), about });
+    res.status(201).json({ check: checkOut(check, theCase), about: mriAbout });
+  });
+
+  // Whether the speech check can be used on this server right now
+  r.get("/speech/status", async (_req, res) => void res.json(await speechStatus()));
+
+  // FR-16 to FR-20: the browser sends a 16 kHz WAV. It is checked at once, then worked out in the background.
+  r.post("/speech", express.raw({ type: "audio/wav", limit: "12mb" }), async (req, res) => {
+    const user = currentUser(req);
+    const q = parse(speechQuery, req.query);
+    if (!Buffer.isBuffer(req.body) || !req.body.length) throw new AppError(400, "NO_RECORDING", "No recording arrived. Please record again.", { recording: "No recording arrived. Please record again." });
+    const status = await speechStatus();
+    if (!status.available) throw new AppError(503, "SPEECH_OFF", "The speech check is not available at the moment. Try again later.");
+    let job;
+    try {
+      job = await startSpeechJob(req.body);
+    } catch (e) {
+      if (e instanceof RecordingProblem) {
+        if (e.code === "SPEECH_OFF") throw new AppError(503, e.code, e.message);
+        throw new AppError(400, e.code, e.message, { recording: e.message });
+      }
+      throw e;
+    }
+    const theCase = await findOrMakeCase(user._id, { caseId: q.caseId, forWhom: q.forWhom, consent: true });
+    const check = await CheckModel.create({
+      ownerId: user._id,
+      caseId: theCase._id,
+      type: "speech",
+      status: "processing",
+      progress: 0.05,
+      stage: "Waiting",
+      inputs: { seconds: job.facts.seconds, speechSeconds: job.facts.speechSeconds, consentAt: new Date(), english: true },
+      about: status.about,
+    });
+    void followSpeechJob(check.id as string, job.id, status.about);
+    res.status(202).json({ check: checkOut(check, theCase), about: status.about });
   });
 
   // FR-08: only the owner can read or delete a check. Others get the same answer as for a missing one.
@@ -114,7 +165,7 @@ export function checkRoutes() {
     const check = validId(req.params.id) ? await CheckModel.findOne({ _id: req.params.id, ownerId: userId }) : null;
     const theCase = check && (await CaseModel.findOne({ _id: check.caseId, ownerId: userId }));
     if (!check || !theCase) throw notFound();
-    res.json({ check: checkOut(check, theCase), about });
+    res.json({ check: checkOut(check, theCase), about: check.type === "mri" ? mriAbout : check.about });
   });
 
   r.delete("/:id", async (req, res) => {

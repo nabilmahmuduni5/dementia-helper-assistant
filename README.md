@@ -6,12 +6,13 @@ Helps people look for signs of dementia and decide when to see a doctor. It neve
 | --- | --- | --- |
 | 1 | Accounts: register, log in on several devices, safety notice, new password by email, delete account | FR-01 to FR-05 |
 | 2 | MRI check: who the check is for, a three-step form, the result in plain words, history, CSV file | FR-06 to FR-15 |
+| 3 | Speech check: describe a picture aloud or upload a recording, checks of the sound, progress, result | FR-16 to FR-20 |
 
-Planned: speech check, PDF report, "How it works" page.
+Planned: PDF report, "How it works" page.
 
 ## Start on your computer
 
-You need [Node.js](https://nodejs.org) 22.12 or newer.
+You need [Node.js](https://nodejs.org) 22.12 or newer. The speech check also needs Python (see "Speech check").
 
 1. Install MongoDB Community Server (see below). It is optional, but then you can see your data.
 2. In this folder, run:
@@ -46,7 +47,7 @@ The app finds a database by itself, in this order:
 | `users` | Accounts. Passwords only as hashes |
 | `sessions`, `passwordresets` | Logged-in devices and reset links, as hashes |
 | `cases` | One row per checked person: a code such as C-0001, never a name |
-| `checks` | The numbers entered, the result and the model version |
+| `checks` | MRI: the numbers entered. Speech: the length of the recording, never the sound. Also the result and the model version |
 
 ### MongoDB Atlas (online)
 
@@ -54,6 +55,38 @@ The app finds a database by itself, in this order:
 2. Under Network Access, add your current IP address.
 3. Press Connect, choose Drivers, and copy the connection string.
 4. Paste it after `MONGODB_URI=` in `.env`, with your password in it, and run `npm run dev` again.
+
+## Speech check (stage 3)
+
+The speech check needs Python and the speech model from your thesis notebook. Without them the rest of the app works, and the speech check says that it is not ready.
+
+1. **Install Python 3.12** from <https://www.python.org/downloads/>. On Windows, tick **"Add python.exe to PATH"** in the first window.
+2. **Install the speech service.** Stop the app (`Ctrl + C`) and run once:
+   ```
+   npm run speech:setup
+   ```
+   This downloads about 1 GB (PyTorch and other packages) into `ml-service/.venv`.
+3. **Speech model.** Make `speech-model.json` in your Kaggle notebook:
+   - Open `Phase1/02_Speech.ipynb` on Kaggle, with the ADReSSo data added as input.
+   - Add a new cell at the end and paste all of `ml-service/export_speech_model.py` into it.
+   - Run all cells. The last cell prints the model's numbers and saves `speech-model.json`.
+   - Download `speech-model.json` from the Output panel and put it into `ml-service/model/`.
+4. **Start** with `npm run dev`. The first time, the `[speech]` lines say that WavLM (about 380 MB) is downloading. Wait for `Speech check ready.`
+
+`npm run test:speech` runs the tests of the speech service.
+
+How it works:
+
+- The browser turns the recording into a 16 kHz WAV and checks it: 30 seconds to 5 minutes long, not silent, with enough speech.
+- The backend passes it on in memory to the Python service in `ml-service`. The service checks it again, then runs the thesis model: WavLM-base-plus on pieces of 20 seconds, then the logistic regression.
+- The recording is never written to disk or to MongoDB. It is dropped as soon as the result is ready. MongoDB keeps only the length of the recording and the result.
+- An estimate of 50 in 100 or more gives "We found some signs that are worth showing to a doctor".
+
+Limits:
+
+- `speech-model.json` is made from ADReSSo data, so `.gitignore` keeps it out of GitHub. Never commit it, or any audio, transcript or embedding, until the data owner allows it.
+- The thesis recordings described a different picture, the "Cookie Theft" picture. The app shows its own picture, so results may be less reliable. If you have a licensed copy of the original picture, save it as `frontend/public/speech-picture.png`. The app then shows it instead.
+- Browsers allow the microphone only on `localhost` or on `https` addresses. On a phone that opens the app over Wi-Fi, use **Upload a recording** instead.
 
 ## How the MRI check works
 
@@ -76,6 +109,7 @@ To try it without a report, choose **Just try it** after "Start a check". `front
 | `backend` | The API, the MRI model and the tests (Express) |
 | `database` | The MongoDB collections (Mongoose) |
 | `shared` | The input rules for the MRI form, used by frontend and backend |
+| `ml-service` | The speech check service (Python) and the Kaggle export cell |
 
 ## Real emails
 

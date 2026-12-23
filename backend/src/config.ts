@@ -15,6 +15,8 @@ const parsed = z
     EMAIL_PORT: z.coerce.number().default(465),
     EMAIL_USER: z.string().default(""),
     EMAIL_PASSWORD: z.string().default(""),
+    SPEECH_SERVICE_URL: z.url().default("http://127.0.0.1:8001"),
+    SPEECH_SERVICE_KEY: z.string().default(""),
     // Number of proxies in front of the server once it is online. Needed for correct login limits.
     TRUST_PROXY: z.coerce.number().default(0),
   })
