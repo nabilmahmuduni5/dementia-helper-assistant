@@ -128,6 +128,31 @@ describe("FR-06 to FR-09 cases and history", () => {
   });
 });
 
+describe("FR-23 report download", () => {
+  it("gives the owner a PDF and refuses everyone else", async () => {
+    const ana = await join("a@example.com");
+    const ben = await join("b@example.com");
+    const check = (await runCheck(ana, {}).expect(201)).body.check;
+    const r = await request(app).get(`/api/checks/${check.id}/report`).set(ana).buffer(true).parse((res, cb) => {
+      const parts: Buffer[] = [];
+      res.on("data", (c: Buffer) => parts.push(c));
+      res.on("end", () => cb(null, Buffer.concat(parts)));
+    }).expect(200);
+    expect(r.headers["content-type"]).toBe("application/pdf");
+    expect(r.headers["content-disposition"]).toContain("C-0001");
+    expect((r.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+    await request(app).get(`/api/checks/${check.id}/report`).set(ben).expect(404);
+    await request(app).get(`/api/checks/${check.id}/report`).expect(401);
+  });
+  it("FR-22 keeps an MRI and a later check of the same person separate", async () => {
+    const auth = await join("a@example.com");
+    const first = (await runCheck(auth, {}).expect(201)).body.check;
+    const second = (await runCheck(auth, { caseId: first.case.id, inputs: { ...EXAMPLE_INPUTS, hippocampalVolume: 9000 } }).expect(201)).body.check;
+    expect(second.probability).not.toBe(first.probability);
+    expect((await request(app).get(`/api/checks/${first.id}`).set(auth)).body.check.probability).toBe(first.probability);
+  });
+});
+
 describe("FR-15 CSV files", () => {
   it("reads a header row and a value row with our names", () => {
     const r = readMriCsv("intracranialVolume,cortexVolume,sex\n1500000,400000,F\n");

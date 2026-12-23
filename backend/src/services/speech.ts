@@ -4,7 +4,7 @@ import { CheckModel } from "@app/database";
 import { config } from "../config.ts";
 
 export interface SpeechAbout {
-  version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number;
+  version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number; wrong: number;
 }
 export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "LOAD_FAILED" };
 
@@ -18,6 +18,7 @@ interface ModelInfo {
 const toAbout = (i: ModelInfo): SpeechAbout => ({
   version: i.version, speakers: i.training.speakers, auc: i.metrics.auc, accuracy: i.metrics.accuracy,
   cutoff: i.result.cutoff, foundSignsInAD: i.result.foundSignsInAD, foundSignsInCN: i.result.foundSignsInCN,
+  wrong: Math.round((1 - i.metrics.accuracy) * 1000) / 1000,
 });
 
 export async function speechStatus(): Promise<SpeechStatus> {

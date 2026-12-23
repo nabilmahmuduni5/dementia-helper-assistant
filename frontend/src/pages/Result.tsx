@@ -1,11 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { fmt, INPUT_LABELS, NUMBER_INPUTS, REASON_LABELS } from "@app/shared";
+import { diagnosisNote, fmt, INPUT_LABELS, NEXT_STEP_TITLE, nextStep, NOT_A_DIAGNOSIS, NUMBER_INPUTS, performanceText, REASON_LABELS, SEPARATE, URGENT } from "@app/shared";
 import { Screen } from "../components/Shell.tsx";
 import { Button, ButtonLink, dateText, Note, Problem } from "../components/ui.tsx";
-import { request, type CheckAnswer } from "../lib/api.ts";
+import { download as fetchFile, request, type CheckAnswer } from "../lib/api.ts";
 import { clock } from "../lib/audio.ts";
-import { estimateText, inTen, oneIn, RESULT_TITLE, TYPE_NAME, whoText } from "../lib/checks.ts";
+import { estimateText, RESULT_TITLE, TYPE_NAME, whoText } from "../lib/checks.ts";
 import { useSubmit } from "../lib/useSubmit.ts";
 
 // FR-12, FR-13, FR-14 and FR-30 to FR-32: the result in plain words, the next step, and the details below
@@ -15,6 +15,8 @@ export function Result() {
   const [answer, setAnswer] = useState<CheckAnswer | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string>();
   const { busy, error, run } = useSubmit();
 
   // FR-19: while a speech check is worked out, ask every 1.5 seconds how far it is
@@ -61,6 +63,25 @@ export function Result() {
   }
 
   const signs = check.result === "signs";
+  const performance = {
+    people: speech ? about.speakers : about.people,
+    foundSignsInAD: about.foundSignsInAD,
+    foundSignsInCN: about.foundSignsInCN,
+    wrong: about.wrong ?? 1 - about.accuracy,
+    cutoff: about.cutoff,
+    version: check.modelVersion,
+  };
+  const download = async () => {
+    setDownloading(true);
+    setDownloadError(undefined);
+    try {
+      await fetchFile(`/api/checks/${check.id}/report`);
+    } catch (e) {
+      setDownloadError((e as Error).message);
+    } finally {
+      setDownloading(false);
+    }
+  };
   const remove = () => run(async () => {
     await request("DELETE", `/api/checks/${check.id}`);
     navigate("/account", { replace: true, state: { message: "The check is deleted." } });
@@ -71,19 +92,21 @@ export function Result() {
       {check.case.forWhom === "example" && <Note>Example: these numbers are invented and belong to nobody.</Note>}
 
       <div className={`rounded-lg border-l-4 px-4 py-3 ${signs ? "border-sun bg-sun/15" : "border-petal bg-sky/40"}`}>
-        <h2 className="text-lg font-bold">What to do next</h2>
-        {signs ? (
-          <p>Make an appointment with a doctor, such as a family doctor or a neurologist. Take this result{speech ? "" : " and the MRI report"} with you.</p>
-        ) : (
-          <p>See a doctor if you are worried, or if memory problems are getting worse. The check can miss signs.</p>
-        )}
-        <p className="mt-2">If someone is suddenly confused, get medical help at once.</p>
+        <h2 className="text-lg font-bold">{NEXT_STEP_TITLE}</h2>
+        <p>{nextStep(check.result!, check.type)}</p>
+        <p className="mt-2">{URGENT}</p>
       </div>
 
       <div>
-        <h2 className="text-lg font-bold">This is not a diagnosis</h2>
-        <p>{signs ? "Many things besides dementia can cause such signs, and the check can be wrong." : "Only a doctor can find out what causes memory problems."}{" "}
-          In the thesis tests on {fmt(speech ? about.speakers : about.people)} people it had not {speech ? "heard" : "seen"}, it found signs in {inTen(about.foundSignsInAD)} people with Alzheimer's disease, and wrongly found signs in {oneIn(about.foundSignsInCN)} people without it.</p>
+        <h2 className="text-lg font-bold">{NOT_A_DIAGNOSIS}</h2>
+        <p>{diagnosisNote(check.result!)} {performanceText(performance, check.type)}</p>
+        <p className="mt-2 text-quiet">{SEPARATE(check.type)} Model version: {check.modelVersion}.</p>
+      </div>
+
+      <div>
+        <Button look="second" busy={downloading} onClick={download}>Download the report for the doctor (PDF)</Button>
+        {downloadError && <p role="alert" className="mt-1.5 font-bold text-alarm">{downloadError}</p>}
+        <p className="mt-1.5 text-quiet">One page, with the result and the numbers. Print it or show it on your phone.</p>
       </div>
 
       <details className="rounded-lg border-2 border-sky px-4 py-3 open:pb-4">

@@ -22,7 +22,8 @@
       "cutoff": 0.2,
       "testedOn": "the same 1,852 visits, scored by models that had not seen the person (5 folds)",
       "foundSignsInAD": 0.83,
-      "foundSignsInCN": 0.167
+      "foundSignsInCN": 0.167,
+      "wrong": 0.168
     }
   },
   "features": [

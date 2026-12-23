@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AppError, parse } from "../middleware/errors.ts";
 import { currentUser, requireLogin } from "../middleware/login.ts";
 import { MODEL_INFO, predictMri } from "../services/mri.ts";
+import { renderReport, reportContent, type ReportAbout, type ReportCheck } from "../services/report.ts";
 import { followSpeechJob, RecordingProblem, speechStatus, startSpeechJob } from "../services/speech.ts";
 
 const num = z.number().nullable();
@@ -52,7 +53,27 @@ const mriAbout = {
   cutoff: MODEL_INFO.result.cutoff,
   foundSignsInAD: MODEL_INFO.result.foundSignsInAD,
   foundSignsInCN: MODEL_INFO.result.foundSignsInCN,
+  wrong: MODEL_INFO.result.wrong,
 };
+
+/** What the report says about the model behind a check (FR-21, FR-23) */
+function reportAbout(check: CheckDoc): ReportAbout {
+  if (check.type === "mri") {
+    return {
+      ...mriAbout,
+      method: "Logistic regression with calibrated probabilities, using brain volumes measured with FreeSurfer, age, years of education, APOE-e4 copies and sex",
+      trainedOn: `Trained on ${mriAbout.visits.toLocaleString("en-US")} visits of ${mriAbout.people} people (OASIS-3).`,
+    };
+  }
+  const a = check.about as { version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number; wrong?: number };
+  return {
+    ...a,
+    people: a.speakers,
+    wrong: a.wrong ?? 1 - a.accuracy,
+    method: "Speech features from WavLM-base-plus (frozen), on pieces of 20 seconds, with logistic regression",
+    trainedOn: `Trained on ${a.speakers} English speakers describing the Cookie Theft picture (ADReSSo 2021). This app shows a different picture.`,
+  };
+}
 
 const notFound = () => new AppError(404, "NOT_FOUND", "This check does not exist, or it belongs to another account.");
 const validId = (id: unknown): id is string => typeof id === "string" && mongoose.isValidObjectId(id);
@@ -166,6 +187,21 @@ export function checkRoutes() {
     const theCase = check && (await CaseModel.findOne({ _id: check.caseId, ownerId: userId }));
     if (!check || !theCase) throw notFound();
     res.json({ check: checkOut(check, theCase), about: check.type === "mri" ? mriAbout : check.about });
+  });
+
+  // FR-23: the one-page PDF for the doctor
+  r.get("/:id/report", async (req, res) => {
+    const userId = currentUser(req)._id;
+    const check = validId(req.params.id) ? await CheckModel.findOne({ _id: req.params.id, ownerId: userId }) : null;
+    const theCase = check && (await CaseModel.findOne({ _id: check.caseId, ownerId: userId }));
+    if (!check || !theCase) throw notFound();
+    if (check.status !== "done" || !check.result || check.probability === null) throw new AppError(409, "NOT_READY", "This check has no result yet.");
+    const content = reportContent({ ...(checkOut(check, theCase) as unknown as ReportCheck), createdAt: check.createdAt }, reportAbout(check));
+    const { pdf } = await renderReport(content);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="dementia-helper-${theCase.code}-${check.createdAt.toISOString().slice(0, 10)}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(pdf);
   });
 
   r.delete("/:id", async (req, res) => {

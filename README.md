@@ -7,8 +7,11 @@ Helps people look for signs of dementia and decide when to see a doctor. It neve
 | 1 | Accounts: register, log in on several devices, safety notice, new password by email, delete account | FR-01 to FR-05 |
 | 2 | MRI check: who the check is for, a three-step form, the result in plain words, history, CSV file | FR-06 to FR-15 |
 | 3 | Speech check: describe a picture aloud or upload a recording, checks of the sound, progress, result | FR-16 to FR-20 |
+| 4 | Results: the same wording everywhere, how often the model was wrong, model version, one-page PDF for the doctor | FR-21 to FR-23, FR-30 to FR-32 |
 
-Planned: PDF report, "How it works" page.
+Planned: "How it works" page and administration.
+
+All wording about results is in `shared/src/results.ts`. The result screen and the PDF (`backend/src/services/report.ts`) both use it. An automatic test reads every screen's text and fails if a sentence says "you have" or "you do not have" together with dementia (FR-32).
 
 ## Start on your computer
 

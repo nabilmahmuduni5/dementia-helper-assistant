@@ -117,6 +117,15 @@ describe("release 3 speech check", () => {
     expect(list[0]).toMatchObject({ type: "speech", status: "done" });
   });
 
+  it("FR-23 makes no report before the result is ready, then one", async () => {
+    const auth = await join("a@example.com");
+    const r = await upload(auth).expect(202);
+    await request(app).get(`/api/checks/${r.body.check.id}/report`).set(auth).expect(409);
+    await waitDone(auth, r.body.check.id);
+    const pdf = await request(app).get(`/api/checks/${r.body.check.id}/report`).set(auth).expect(200);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+  });
+
   it("FR-08 keeps speech checks private", async () => {
     const ana = await join("a@example.com");
     const ben = await join("b@example.com");
