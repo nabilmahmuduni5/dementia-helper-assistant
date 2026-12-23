@@ -3,8 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "typecheck": "tsc --noEmit" },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit"
+  },
   "dependencies": {
+    "@app/shared": "*",
     "@fontsource-variable/atkinson-hyperlegible-next": "^5.3.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",

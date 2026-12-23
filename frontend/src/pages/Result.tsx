@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import { useNavigate, useParams } from "react-router";
+import { fmt, INPUT_LABELS, NUMBER_INPUTS, REASON_LABELS } from "@app/shared";
+import { Screen } from "../components/Shell.tsx";
+import { Button, ButtonLink, dateText, Note, Problem } from "../components/ui.tsx";
+import { request, type CheckAnswer } from "../lib/api.ts";
+import { estimateText, inTen, oneIn, RESULT_TITLE, whoText } from "../lib/checks.ts";
+import { useSubmit } from "../lib/useSubmit.ts";
+
+// FR-12, FR-13, FR-14 and FR-30 to FR-32: the result in plain words, the next step, and the details below
+export function Result() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [answer, setAnswer] = useState<CheckAnswer | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
+  const { busy, error, run } = useSubmit();
+
+  useEffect(() => {
+    request<CheckAnswer>("GET", `/api/checks/${id}`).then(setAnswer, (e: Error) => setLoadError(e.message));
+  }, [id]);
+
+  if (loadError) return <Screen title="This check cannot be opened" text={<p>{loadError}</p>}><ButtonLink to="/account">Back to my checks</ButtonLink></Screen>;
+  if (!answer) return <p className="text-quiet">Loading…</p>;
+
+  const { check, about } = answer;
+  const signs = check.result === "signs";
+  const remove = () => run(async () => {
+    await request("DELETE", `/api/checks/${check.id}`);
+    navigate("/account", { replace: true, state: { message: "The check is deleted." } });
+  });
+
+  return (
+    <Screen title={RESULT_TITLE[check.result]} petals={5} text={<p className="text-quiet">MRI check, {dateText(check.createdAt)}. {whoText(check.case)}</p>}>
+      {check.case.forWhom === "example" && <Note>Example: these numbers are invented and belong to nobody.</Note>}
+
+      <div className={`rounded-lg border-l-4 px-4 py-3 ${signs ? "border-sun bg-sun/15" : "border-petal bg-sky/40"}`}>
+        <h2 className="text-lg font-bold">What to do next</h2>
+        {signs ? (
+          <p>Make an appointment with a doctor, such as a family doctor or a neurologist. Take this result and the MRI report with you.</p>
+        ) : (
+          <p>See a doctor if you are worried, or if memory problems are getting worse. The check can miss signs.</p>
+        )}
+        <p className="mt-2">If someone is suddenly confused, get medical help at once.</p>
+      </div>
+
+      <div>
+        <h2 className="text-lg font-bold">This is not a diagnosis</h2>
+        <p>{signs ? "Many things besides dementia can cause such signs, and the check can be wrong." : "Only a doctor can find out what causes memory problems."}{" "}
+          In the thesis tests on {fmt(about.people)} people it had not seen, it found signs in {inTen(about.foundSignsInAD)} people with Alzheimer's disease, and wrongly found signs in {oneIn(about.foundSignsInCN)} people without it.</p>
+      </div>
+
+      <details className="rounded-lg border-2 border-sky px-4 py-3 open:pb-4">
+        <summary className="cursor-pointer text-lg font-bold text-action">More details</summary>
+        <div className="mt-3 space-y-4">
+          <div>
+            <h3 className="font-bold">The check's estimate: {estimateText(check.probability)}</h3>
+            <p>Estimates of {Math.round(about.cutoff * 100)} in 100 or more count as signs. The estimate comes from the thesis data, where {Math.round(about.adShare * 10)} in 10 people had Alzheimer's disease. Among people in general it is much rarer, so the real chance is usually lower.</p>
+          </div>
+          <div>
+            <h3 className="font-bold">What moved the estimate most</h3>
+            <ul className="mt-1 list-disc space-y-1 pl-5">
+              {check.topReasons.map((r) => (
+                <li key={r.input}>{REASON_LABELS[r.input] ?? r.input}: {r.direction === "raises" ? "pointed towards signs" : "pointed away from signs"}</li>
+              ))}
+            </ul>
+          </div>
+          {check.filledInputs.length > 0 && (
+            <p><b>Not given:</b> {check.filledInputs.map((k) => INPUT_LABELS[k]).join(", ")}. The middle value of the thesis data was used instead, so these did not count as reasons.</p>
+          )}
+          {check.warnings.length > 0 && (
+            <p><b>Outside what the check learned from:</b> {check.warnings.map((k) => INPUT_LABELS[k]).join(", ")}. The result may be less reliable.</p>
+          )}
+          <div>
+            <h3 className="font-bold">Numbers entered</h3>
+            <dl className="mt-1 grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+              {NUMBER_INPUTS.map((i) => [
+                <dt key={i.key + "t"} className="text-quiet">{i.label}</dt>,
+                <dd key={i.key + "d"} className="text-right">{check.inputs[i.key] === null ? "Not given" : `${fmt(check.inputs[i.key]!)} ${i.unit}`}</dd>,
+              ])}
+              <dt className="text-quiet">APOE-ε4 gene copies</dt><dd className="text-right">{check.inputs.apoeE4Count ?? "Not given"}</dd>
+              <dt className="text-quiet">Sex</dt><dd className="text-right">{check.inputs.sex === "female" ? "Female" : "Male"}</dd>
+            </dl>
+          </div>
+          <p className="text-quiet">Model {check.modelVersion}, from the thesis: logistic regression trained on {fmt(about.visits)} visits of {fmt(about.people)} people (OASIS-3). It compares Alzheimer's disease with healthy ageing only.</p>
+        </div>
+      </details>
+
+      <ButtonLink to="/check/mri" state={{ caseId: check.case.id, code: check.case.code }}>Check this person again</ButtonLink>
+      <ButtonLink look="second" to="/account">Back to my checks</ButtonLink>
+      <Problem error={error} />
+      {!asking ? (
+        <p><button type="button" onClick={() => setAsking(true)} className="py-1 font-bold text-alarm underline underline-offset-4">Delete this check</button></p>
+      ) : (
+        <div className="space-y-3 rounded-lg border-2 border-alarm px-4 py-3">
+          <p className="font-bold">Delete this check for good?</p>
+          <Button look="danger" busy={busy} onClick={remove}>Delete it</Button>
+          <Button look="second" onClick={() => setAsking(false)}>Keep it</Button>
+        </div>
+      )}
+    </Screen>
+  );
+}

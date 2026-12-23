@@ -1,9 +1,11 @@
+import { mongoose } from "@app/database";
 import cookieParser from "cookie-parser";
 import express from "express";
 import helmet from "helmet";
 import { config } from "./config.ts";
-import { errorHandler, notFound } from "./middleware/errors.ts";
+import { AppError, errorHandler, notFound } from "./middleware/errors.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { checkRoutes } from "./routes/checks.ts";
 
 export function createApp() {
   const app = express();
@@ -15,8 +17,14 @@ export function createApp() {
     res.set("Cache-Control", "no-store");
     next();
   });
+  // The server answers from its first second, and says so while the database is still on its way.
+  app.use((_req, _res, next) => {
+    if (mongoose.connection.readyState !== 1) throw new AppError(503, "STARTING", "The app is still getting ready. Wait a moment, then try again.");
+    next();
+  });
   app.get("/api/health", (_req, res) => void res.json({ status: "ok" }));
   app.use("/api/auth", authRoutes());
+  app.use("/api/checks", checkRoutes());
   app.use(notFound);
   app.use(errorHandler);
   return app;

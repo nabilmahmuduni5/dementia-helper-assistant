@@ -1,19 +1,21 @@
-import { connectDatabase, LOCAL_URI } from "@app/database";
+import { connectDatabase, LOCAL_URIS, mongoose } from "@app/database";
 import { createApp } from "./app.ts";
 import { config } from "./config.ts";
 
-// The test database may still be downloading, so keep trying for it.
+createApp().listen(config.PORT);
+
+const uris = config.MONGODB_URI ? [config.MONGODB_URI] : LOCAL_URIS;
 for (let tries = 0; ; tries++) {
   try {
-    await connectDatabase(config.MONGODB_URI);
+    await connectDatabase(uris[tries % uris.length]!);
     break;
   } catch (e) {
-    if (config.MONGODB_URI !== LOCAL_URI) {
+    await mongoose.disconnect();
+    if (config.MONGODB_URI) {
       console.error("Could not connect to MongoDB:", e instanceof Error ? e.message.split("\n")[0] : e);
-      console.error("Check MONGODB_URI in .env and the Network Access list in Atlas.");
-      process.exit(1);
-    }
-    if (tries === 0) console.log("Waiting for the test database...");
+      console.error("Check MONGODB_URI in .env and the Network Access list in Atlas. Trying again in 10 seconds.");
+    } else if (tries === 0) console.log("Waiting for the test database. Do not open the app yet.");
+    await new Promise((r) => setTimeout(r, config.MONGODB_URI ? 10_000 : 1_000));
   }
 }
-createApp().listen(config.PORT, () => console.log("Ready. Open http://localhost:5173"));
+console.log("READY. Open http://localhost:5173");

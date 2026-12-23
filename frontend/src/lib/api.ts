@@ -1,3 +1,5 @@
+import type { MriInputs } from "@app/shared";
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -16,12 +18,12 @@ export interface Session { accessToken: string; user: User }
 let accessToken: string | null = null;
 export const setAccessToken = (t: string | null) => void (accessToken = t);
 
-async function send(path: string, body: unknown) {
+async function send(method: string, url: string, body?: unknown) {
   try {
-    return await fetch("/api/auth" + path, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
-      body: JSON.stringify(body),
+    return await fetch(url, {
+      method,
+      headers: { ...(body !== undefined && { "Content-Type": "application/json" }), ...(accessToken && { Authorization: `Bearer ${accessToken}` }) },
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new ApiError(0, "OFFLINE", "There is no connection. Check your internet and try again.");
@@ -29,18 +31,36 @@ async function send(path: string, body: unknown) {
 }
 
 /** Sends one request. If the 15-minute access token has run out, it is renewed once on the way. */
-export async function post<T = void>(path: string, body: unknown = {}): Promise<T> {
-  let res = await send(path, body);
+export async function request<T = void>(method: "GET" | "POST" | "DELETE", url: string, body?: unknown): Promise<T> {
+  let res = await send(method, url, body);
   if (res.status === 401 && accessToken) {
-    const renewed = await send("/refresh", {});
+    const renewed = await send("POST", "/api/auth/refresh", {});
     if (renewed.ok) {
       accessToken = ((await renewed.json()) as Session).accessToken;
-      res = await send(path, body);
+      res = await send(method, url, body);
     }
   }
   if (!res.ok) {
     const e = (await res.json().catch(() => null))?.error;
-    throw new ApiError(res.status, e?.code ?? "SERVER_ERROR", e?.message ?? "The app could not be reached. Try again in a moment.", e?.fields);
+    throw new ApiError(res.status, e?.code ?? "SERVER_ERROR", e?.message ?? "The app is still getting ready, or it has stopped. Wait a moment, then try again.", e?.fields);
   }
   return (res.status === 204 ? undefined : await res.json()) as T;
 }
+
+/** Account requests, under /api/auth */
+export const post = <T = void>(path: string, body: unknown = {}) => request<T>("POST", "/api/auth" + path, body);
+
+// Release 2: checks
+export type ForWhom = "me" | "other" | "example";
+export interface CaseInfo { id: string; code: string; forWhom: ForWhom }
+export interface CheckSummary { id: string; createdAt: string; type: "mri"; result: "signs" | "noClearSigns"; case: CaseInfo }
+export interface Check extends CheckSummary {
+  inputs: MriInputs;
+  filledInputs: string[];
+  warnings: string[];
+  probability: number;
+  topReasons: { input: string; direction: "raises" | "lowers" }[];
+  modelVersion: string;
+}
+export interface About { version: string; people: number; visits: number; adShare: number; auc: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number }
+export interface CheckAnswer { check: Check; about: About }

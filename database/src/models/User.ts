@@ -6,6 +6,8 @@ const userSchema = new Schema(
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     passwordHash: { type: String, required: true, select: false },
     noticeAcceptedAt: { type: Date, default: null },
+    /** Counts the user's cases, so each gets the next code: C-0001, C-0002 ... */
+    caseCount: { type: Number, default: 0 },
   },
   { timestamps: true },
 );

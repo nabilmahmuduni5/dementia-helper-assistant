@@ -1,5 +1,4 @@
 import { fileURLToPath } from "node:url";
-import { LOCAL_URI } from "@app/database";
 import { config as loadEnv } from "dotenv";
 import { z } from "zod";
 
@@ -9,7 +8,7 @@ const parsed = z
   .object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: z.coerce.number().default(4000),
-    MONGODB_URI: z.string().default("").transform((v) => v || LOCAL_URI),
+    MONGODB_URI: z.string().default(""),
     JWT_SECRET: z.string().min(32),
     APP_URL: z.url().default("http://localhost:5173"),
     EMAIL_HOST: z.string().default("smtp.gmail.com"),

@@ -7,7 +7,7 @@ const Bloom = createContext<(petals: number) => void>(() => {});
 
 /** The frame around every screen: the flower on one side, one task on the other. */
 export function Shell() {
-  const { ready } = useLogin();
+  const { ready, waiting } = useLogin();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(5);
   return (
@@ -19,6 +19,13 @@ export function Shell() {
         </header>
         <main className="flex flex-1 justify-center px-5 pt-8 pb-16 lg:items-center lg:p-12">
           {ready && <div key={pathname} className="settle w-full max-w-[27rem]"><Outlet /></div>}
+          {!ready && waiting && (
+            <div role="status" className="settle w-full max-w-[27rem]">
+              <h1>Getting ready</h1>
+              <p className="mt-3">The app is starting. This page opens by itself as soon as it is ready.</p>
+              <p className="mt-3 text-quiet">The very first start on a computer can take several minutes.</p>
+            </div>
+          )}
         </main>
       </div>
     </Bloom>

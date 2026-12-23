@@ -3,11 +3,14 @@ import { Navigate, Route, Routes } from "react-router";
 import { Shell } from "./components/Shell.tsx";
 import { useLogin } from "./lib/login.tsx";
 import { Account } from "./pages/Account.tsx";
+import { CheckFor } from "./pages/CheckFor.tsx";
 import { DeleteAccount } from "./pages/DeleteAccount.tsx";
 import { ForgotPassword, NewPassword } from "./pages/ForgotPassword.tsx";
 import { Login } from "./pages/Login.tsx";
+import { MriCheck } from "./pages/MriCheck.tsx";
 import { Notice } from "./pages/Notice.tsx";
 import { Register } from "./pages/Register.tsx";
+import { Result } from "./pages/Result.tsx";
 import { Welcome } from "./pages/Welcome.tsx";
 
 /** Sends each person to the right place: visitors to the start, new users to the notice, everyone else to their account. */
@@ -28,6 +31,9 @@ export const App = () => (
       <Route path="new-password" element={<NewPassword />} />
       <Route path="before-you-start" element={<For who="new"><Notice /></For>} />
       <Route path="account" element={<For who="user"><Account /></For>} />
+      <Route path="check/new" element={<For who="user"><CheckFor /></For>} />
+      <Route path="check/mri" element={<For who="user"><MriCheck /></For>} />
+      <Route path="checks/:id" element={<For who="user"><Result /></For>} />
       <Route path="delete-account" element={<For who="user"><DeleteAccount /></For>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Route>

@@ -1,19 +1,22 @@
 import mongoose from "mongoose";
 import { CaseModel } from "./models/Case.ts";
+import { CheckModel } from "./models/Check.ts";
 import { PasswordResetModel, SessionModel } from "./models/Session.ts";
 import { UserModel } from "./models/User.ts";
 
 export * from "./models/Case.ts";
+export * from "./models/Check.ts";
 export * from "./models/Session.ts";
 export * from "./models/User.ts";
 export { mongoose };
 
-export const LOCAL_URI = "mongodb://127.0.0.1:27018/dementia_assistant";
-export const allModels = [UserModel, SessionModel, PasswordResetModel, CaseModel];
+/** Tried in turn when .env names no database: the test database, then a MongoDB installed on this computer. */
+export const LOCAL_URIS = ["mongodb://127.0.0.1:27018/dementia_assistant", "mongodb://127.0.0.1:27017/dementia_assistant"];
+export const allModels = [UserModel, SessionModel, PasswordResetModel, CaseModel, CheckModel];
 
 /** Connects and makes sure every collection and index exists. */
 export async function connectDatabase(uri: string) {
-  await mongoose.connect(uri, { serverSelectionTimeoutMS: 10_000, autoIndex: false });
+  await mongoose.connect(uri, { serverSelectionTimeoutMS: uri.includes("127.0.0.1") ? 2_000 : 10_000, autoIndex: false });
   for (const m of allModels) {
     await m.createCollection();
     await m.createIndexes();
@@ -24,6 +27,7 @@ export async function connectDatabase(uri: string) {
 export async function deleteAccount(userId: mongoose.Types.ObjectId) {
   await SessionModel.deleteMany({ userId });
   await PasswordResetModel.deleteMany({ userId });
+  await CheckModel.deleteMany({ ownerId: userId });
   await CaseModel.deleteMany({ ownerId: userId });
   await UserModel.deleteOne({ _id: userId });
 }
