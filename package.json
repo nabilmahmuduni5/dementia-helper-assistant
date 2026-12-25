@@ -1,0 +1,29 @@
+{
+  "name": "dementia-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "database",
+    "backend",
+    "frontend"
+  ],
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "predev": "node scripts/settings.mjs",
+    "dev": "concurrently -k -n database,backend,frontend,speech -c yellow,cyan,magenta,green \"npm run dev -w database\" \"npm run dev -w backend\" \"npm run dev -w frontend\" \"node scripts/speech.mjs\"",
+    "test": "npm test -w backend",
+    "typecheck": "npm run typecheck --workspaces",
+    "build": "npm run build -w frontend",
+    "speech:setup": "node scripts/speech-setup.mjs",
+    "test:speech": "node scripts/speech-test.mjs",
+    "make-admin": "npm run make-admin -w backend --"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "typescript": "~5.9.3"
+  }
+}

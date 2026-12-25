@@ -1,0 +1,15 @@
+# Secrets
+.env
+
+# Installed packages, build output and the test database
+node_modules/
+dist/
+.localdb/
+
+# Computer files
+.DS_Store
+Thumbs.db
+*.log
+ml-service/model/speech-model.json
+ml-service/.venv/
+__pycache__/

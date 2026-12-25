@@ -1,0 +1,282 @@
+[
+  {
+    "inputs": {
+      "intracranialVolume": 1760144.0,
+      "cortexVolume": 544642.1,
+      "totalGrayVolume": 675314.0,
+      "whiteMatterVolume": 413668.7,
+      "hippocampalVolume": 5181.9,
+      "age": 90.2,
+      "education": 7.1,
+      "apoeE4Count": 1,
+      "sex": "male"
+    },
+    "expected": 0.9461972895792932
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1330759.4,
+      "cortexVolume": 307124.4,
+      "totalGrayVolume": 547015.4,
+      "whiteMatterVolume": 611929.6,
+      "hippocampalVolume": 7346.6,
+      "age": 96.9,
+      "education": 19.7,
+      "apoeE4Count": null,
+      "sex": "male"
+    },
+    "expected": 0.033804611398891425
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1744592.3,
+      "cortexVolume": 229130.3,
+      "totalGrayVolume": 388142.3,
+      "whiteMatterVolume": 619268.8,
+      "hippocampalVolume": 6600.7,
+      "age": 92.6,
+      "education": 17.1,
+      "apoeE4Count": null,
+      "sex": "male"
+    },
+    "expected": 0.3765484883689243
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1224210.9,
+      "cortexVolume": 468772.6,
+      "totalGrayVolume": 452144.8,
+      "whiteMatterVolume": 516105.5,
+      "hippocampalVolume": 2648.9,
+      "age": 87.8,
+      "education": 9.5,
+      "apoeE4Count": 1,
+      "sex": "female"
+    },
+    "expected": 0.18549944559466117
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1778254.4,
+      "cortexVolume": 487164.4,
+      "totalGrayVolume": 409802.4,
+      "whiteMatterVolume": 637903.1,
+      "hippocampalVolume": 6955.9,
+      "age": null,
+      "education": 12.8,
+      "apoeE4Count": 1,
+      "sex": "male"
+    },
+    "expected": 0.0012216644421217853
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1171939.1,
+      "cortexVolume": 514736.9,
+      "totalGrayVolume": 521546.5,
+      "whiteMatterVolume": 948490.4,
+      "hippocampalVolume": 7658.5,
+      "age": null,
+      "education": 17.2,
+      "apoeE4Count": 1,
+      "sex": "male"
+    },
+    "expected": 6.083806001969261e-07
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1484435.6,
+      "cortexVolume": 248640.0,
+      "totalGrayVolume": 749878.1,
+      "whiteMatterVolume": 406427.0,
+      "hippocampalVolume": 8357.2,
+      "age": null,
+      "education": 21.0,
+      "apoeE4Count": 0,
+      "sex": "male"
+    },
+    "expected": 0.9889881073290552
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 2105491.5,
+      "cortexVolume": 423545.3,
+      "totalGrayVolume": 430744.2,
+      "whiteMatterVolume": 390429.0,
+      "hippocampalVolume": 10546.0,
+      "age": 72.7,
+      "education": 9.9,
+      "apoeE4Count": 1,
+      "sex": "male"
+    },
+    "expected": 0.02257926514822215
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1494910.4,
+      "cortexVolume": 301437.2,
+      "totalGrayVolume": 389064.8,
+      "whiteMatterVolume": 875720.9,
+      "hippocampalVolume": 6613.8,
+      "age": null,
+      "education": 12.2,
+      "apoeE4Count": null,
+      "sex": "male"
+    },
+    "expected": 0.000824384582300825
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1138115.9,
+      "cortexVolume": 570501.5,
+      "totalGrayVolume": 629551.2,
+      "whiteMatterVolume": 557756.2,
+      "hippocampalVolume": 7092.4,
+      "age": 90.2,
+      "education": 12.5,
+      "apoeE4Count": 0,
+      "sex": "male"
+    },
+    "expected": 0.0001221456317410204
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1933735.9,
+      "cortexVolume": 549066.5,
+      "totalGrayVolume": 432918.3,
+      "whiteMatterVolume": 916318.7,
+      "hippocampalVolume": 2661.3,
+      "age": 83.6,
+      "education": 20.0,
+      "apoeE4Count": null,
+      "sex": "female"
+    },
+    "expected": 0.0024249844593022445
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1764313.7,
+      "cortexVolume": 506116.0,
+      "totalGrayVolume": 573375.8,
+      "whiteMatterVolume": 768997.0,
+      "hippocampalVolume": 4551.8,
+      "age": 53.4,
+      "education": 12.8,
+      "apoeE4Count": 0,
+      "sex": "female"
+    },
+    "expected": 0.033588295634276795
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1407109.6,
+      "cortexVolume": 313282.8,
+      "totalGrayVolume": 743751.1,
+      "whiteMatterVolume": 569295.2,
+      "hippocampalVolume": 10994.5,
+      "age": 70.7,
+      "education": 15.3,
+      "apoeE4Count": 2,
+      "sex": "male"
+    },
+    "expected": 0.30187724185805404
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 2073623.7,
+      "cortexVolume": 365095.2,
+      "totalGrayVolume": 732388.5,
+      "whiteMatterVolume": 302599.4,
+      "hippocampalVolume": 6291.3,
+      "age": 70.9,
+      "education": 22.2,
+      "apoeE4Count": 2,
+      "sex": "female"
+    },
+    "expected": 0.9999818062964111
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1765750.8,
+      "cortexVolume": 572133.1,
+      "totalGrayVolume": 503398.7,
+      "whiteMatterVolume": 536503.1,
+      "hippocampalVolume": 4350.9,
+      "age": 45.4,
+      "education": null,
+      "apoeE4Count": 0,
+      "sex": "male"
+    },
+    "expected": 0.015954154837678095
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1579433.8,
+      "cortexVolume": 432776.8,
+      "totalGrayVolume": 630138.9,
+      "whiteMatterVolume": 471479.0,
+      "hippocampalVolume": 10831.7,
+      "age": null,
+      "education": null,
+      "apoeE4Count": 1,
+      "sex": "male"
+    },
+    "expected": 0.004888540411586911
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1932228.1,
+      "cortexVolume": 514324.1,
+      "totalGrayVolume": 657580.7,
+      "whiteMatterVolume": 334175.6,
+      "hippocampalVolume": 10421.6,
+      "age": 86.3,
+      "education": null,
+      "apoeE4Count": null,
+      "sex": "male"
+    },
+    "expected": 0.03165588378115284
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1010941.0,
+      "cortexVolume": 306347.5,
+      "totalGrayVolume": 470757.7,
+      "whiteMatterVolume": 386908.6,
+      "hippocampalVolume": 7462.5,
+      "age": 44.7,
+      "education": null,
+      "apoeE4Count": 0,
+      "sex": "female"
+    },
+    "expected": 0.008236704637207415
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 2148129.6,
+      "cortexVolume": 411963.2,
+      "totalGrayVolume": 689246.3,
+      "whiteMatterVolume": 720859.7,
+      "hippocampalVolume": 7835.9,
+      "age": 53.0,
+      "education": 16.2,
+      "apoeE4Count": 1,
+      "sex": "female"
+    },
+    "expected": 0.8131153174252121
+  },
+  {
+    "inputs": {
+      "intracranialVolume": 1048710.9,
+      "cortexVolume": 338107.3,
+      "totalGrayVolume": 497702.5,
+      "whiteMatterVolume": 333829.3,
+      "hippocampalVolume": 7971.4,
+      "age": 86.1,
+      "education": null,
+      "apoeE4Count": 1,
+      "sex": "male"
+    },
+    "expected": 0.02838947666376308
+  }
+]
