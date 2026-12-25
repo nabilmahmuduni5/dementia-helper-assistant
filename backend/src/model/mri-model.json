@@ -1,0 +1,89 @@
+{
+  "info": {
+    "version": "mri-lr-1.0.0",
+    "type": "mri",
+    "name": "MRI-derived model",
+    "method": "Logistic regression with calibrated probabilities",
+    "trainedOn": "2026-12-17",
+    "training": {
+      "visits": 1852,
+      "people": 930,
+      "adVisits": 364,
+      "adShare": 0.197,
+      "source": "OASIS-3, table shared by a third party"
+    },
+    "metrics": {
+      "auc": 0.909,
+      "aucSd": 0.035,
+      "brier": 0.087,
+      "calibrationError": 0.016
+    },
+    "result": {
+      "cutoff": 0.2,
+      "testedOn": "the same 1,852 visits, scored by models that had not seen the person (5 folds)",
+      "foundSignsInAD": 0.83,
+      "foundSignsInCN": 0.167,
+      "wrong": 0.168
+    }
+  },
+  "features": [
+    "intracranialVolume",
+    "cortexVolume",
+    "totalGrayVolume",
+    "whiteMatterVolume",
+    "hippocampalVolume",
+    "age",
+    "education",
+    "apoeE4Count",
+    "male"
+  ],
+  "parameters": {
+    "median": [
+      1474254.921,
+      405930.6451,
+      549469.54875,
+      424228.8503,
+      7487.0,
+      70.29,
+      16.0,
+      0.0,
+      0.0
+    ],
+    "mean": [
+      1491758.3674880671,
+      410333.48764638224,
+      554584.7504787797,
+      428855.4199470842,
+      7376.982451403887,
+      69.82338012958962,
+      15.78671706263499,
+      0.408207343412527,
+      0.4055075593952484
+    ],
+    "scale": [
+      179789.14265745986,
+      45287.45592774493,
+      57048.57224421217,
+      59161.20767485019,
+      1172.8302370345973,
+      9.392477725221626,
+      2.630272473109472,
+      0.5783136505314384,
+      0.49098999854228953
+    ],
+    "coef": [
+      1.3508181653078857,
+      -1.414899510920118,
+      1.3182910709024656,
+      -0.7481990942288658,
+      -1.6951822875345832,
+      0.0806781698803796,
+      -0.24824674525087057,
+      0.6720743340446075,
+      -0.006167280627072911
+    ],
+    "intercept": -1.0860439412709073,
+    "calibrationA": -0.9283242626999174,
+    "calibrationB": 1.3697971051692674
+  }
+}
