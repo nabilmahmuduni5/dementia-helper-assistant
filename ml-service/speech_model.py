@@ -18,6 +18,7 @@ from typing import Callable
 import numpy as np
 
 from audio import RATE
+from ood import OutOfRange
 
 ROOT = Path(__file__).resolve().parent
 MODEL_DIR = ROOT / "model"
@@ -58,6 +59,10 @@ class FakeEncoder:
         return v
 
 
+class OldModel(Exception):
+    """A model file from before version 1.1, without the "too different" check."""
+
+
 _encoders: dict[str, Callable[[np.ndarray], np.ndarray]] = {}
 
 
@@ -74,6 +79,9 @@ class SpeechModel:
         self.info, self.p = m["info"], m["parameters"]
         if len(self.p["coef"]) != 768:
             raise ValueError("speech-model.json must hold 768 coefficients")
+        if "outOfRange" not in m:
+            raise OldModel(f"{Path(path).name} has no \"too different\" check. Run the new export_speech_model.py on Kaggle and replace the file.")
+        self.out_of_range = OutOfRange(self.p["mean"], self.p["scale"], m["outOfRange"])
         self.encoder = encoder or encoder_for(self.info["encoder"])
 
     def pieces(self, wave: np.ndarray) -> list[np.ndarray]:

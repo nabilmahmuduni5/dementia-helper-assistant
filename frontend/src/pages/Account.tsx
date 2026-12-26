@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { Screen } from "../components/Shell.tsx";
 import { Button, ButtonLink, Card, dateText, Problem, TextLink } from "../components/ui.tsx";
-import { post, request, type CheckSummary } from "../lib/api.ts";
+import { download, post, request, type CheckSummary } from "../lib/api.ts";
 import { shortText, TYPE_NAME, whoText } from "../lib/checks.ts";
 import { useLogin } from "../lib/login.tsx";
 import { useSubmit } from "../lib/useSubmit.ts";
@@ -40,6 +40,11 @@ export function Account() {
               </li>
             ))}
           </ul>
+        )}
+        {!!checks?.length && (
+          <p className="mt-3">
+            <button type="button" onClick={() => download("/api/checks/export.csv").catch((e: Error) => setLoadError(e.message))} className="py-1 font-bold text-action underline underline-offset-4">Download my checks as a table (CSV)</button>
+          </p>
         )}
       </section>
 

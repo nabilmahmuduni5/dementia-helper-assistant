@@ -75,7 +75,7 @@ The speech check needs Python and the speech model from your thesis notebook. Wi
 3. **Speech model.** Make `speech-model.json` in your Kaggle notebook:
    - Open `Phase1/02_Speech.ipynb` on Kaggle, with the ADReSSo data added as input.
    - Add a new cell at the end and paste all of `ml-service/export_speech_model.py` into it.
-   - Run all cells. The last cell prints the model's numbers and saves `speech-model.json`.
+   - Run all cells. The last cell prints the model's numbers, the limits of the "too different" check, and how many unseen ADReSSo speakers it would stop (about 1 to 2%). It saves `speech-model.json`.
    - Download `speech-model.json` from the Output panel and put it into `ml-service/model/`.
 4. **Start** with `npm run dev`. The first time, the `[speech]` lines say that WavLM (about 380 MB) is downloading. Wait for `Speech check ready.`
 
@@ -86,7 +86,13 @@ How it works:
 - The browser turns the recording into a 16 kHz WAV and checks it: 30 seconds to 5 minutes long, not silent, with enough speech.
 - The backend passes it on in memory to the Python service in `ml-service`. The service checks it again, then runs the thesis model: WavLM-base-plus on pieces of 20 seconds, then the logistic regression.
 - The recording is never written to disk or to MongoDB. It is dropped as soon as the result is ready. MongoDB keeps only the length of the recording and the result.
-- An estimate of 50 in 100 or more gives "We found some signs that are worth showing to a doctor".
+- **"Too different" check:** before giving a result, the service measures how far the recording is from the ADReSSo training recordings (two distances on the WavLM numbers, `ml-service/ood.py`). The limits are not guessed: the Kaggle cell measures the same distances for ADReSSo speakers that were left out, and takes the 99th percentile. A recording beyond a limit gets **no result**, with an explanation.
+- Otherwise, an estimate of 50 in 100 or more gives "We found some signs that are worth showing to a doctor".
+- The microphone records without the browser's noise filter, so the sound is closer to the training recordings.
+
+**Older model file?** A `speech-model.json` made before this version has no "too different" check, and the app refuses it with a message. Run the new `export_speech_model.py` on Kaggle and replace the file.
+
+**Volunteer test:** `docs/volunteer-test.md` explains how to test the speech check with 5 to 10 healthy volunteers. On your account page, **Download my checks as a table (CSV)** gives every check, including what the app would have said without the "too different" check. Then `npm run summarise -- my-checks.csv` prints the numbers for your thesis.
 
 Limits:
 

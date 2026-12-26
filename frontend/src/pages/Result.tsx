@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { diagnosisNote, fmt, INPUT_LABELS, NEXT_STEP_TITLE, nextStep, NOT_A_DIAGNOSIS, NUMBER_INPUTS, performanceText, REASON_LABELS, SEPARATE, URGENT } from "@app/shared";
+import { TOO_DIFFERENT, diagnosisNote, fmt, INPUT_LABELS, NEXT_STEP_TITLE, nextStep, NOT_A_DIAGNOSIS, NUMBER_INPUTS, performanceText, REASON_LABELS, SEPARATE, URGENT } from "@app/shared";
 import { Screen } from "../components/Shell.tsx";
 import { Button, ButtonLink, dateText, Note, Problem } from "../components/ui.tsx";
 import { download as fetchFile, request, type CheckAnswer } from "../lib/api.ts";
@@ -62,6 +62,33 @@ export function Result() {
     );
   }
 
+  if (check.result === "tooDifferent") {
+    const d = check.distance;
+    return (
+      <Screen title={TOO_DIFFERENT.title} petals={2} text={<p className="text-quiet">{TYPE_NAME[check.type]}, {dateText(check.createdAt)}. {whoText(check.case)}</p>}>
+        <p>{TOO_DIFFERENT.why}</p>
+        <div className="rounded-lg border-l-4 border-petal bg-sky/40 px-4 py-3">
+          <h2 className="text-lg font-bold">{NEXT_STEP_TITLE}</h2>
+          <p>{TOO_DIFFERENT.next}</p>
+          <p className="mt-2">{URGENT}</p>
+        </div>
+        <details className="rounded-lg border-2 border-sky px-4 py-3">
+          <summary className="cursor-pointer text-lg font-bold text-action">More details</summary>
+          <div className="mt-3 space-y-3">
+            <p>The speech check learned from {about.speakers} English speakers, mostly older Americans, in old interview recordings. Before it gives a result, it measures how far a recording is from all of them. The limits were measured on ADReSSo speakers it had not heard, and nearly all of them pass.</p>
+            {d && <p className="tabular-nums">Distance along the main patterns: {d.t2} (limit {d.t2Limit}). What those patterns cannot explain: {d.q} (limit {d.qLimit}).</p>}
+            <p><b>Recording:</b> {clock(check.inputs.seconds)} long, with about {clock(check.inputs.speechSeconds)} of speech. It was deleted as soon as the check was done.</p>
+            <p className="text-quiet">Model {check.modelVersion}. <Link to="/models/speech" className="font-bold text-action underline underline-offset-4">About this model</Link></p>
+          </div>
+        </details>
+        <ButtonLink {...againLink}>Record again</ButtonLink>
+        <ButtonLink look="second" to="/account">Back to my checks</ButtonLink>
+        <Problem error={error} />
+        <Button look="second" busy={busy} onClick={() => run(async () => { await request("DELETE", `/api/checks/${check.id}`); navigate("/account", { replace: true, state: { message: "The check is deleted." } }); })}>Delete this check</Button>
+      </Screen>
+    );
+  }
+
   const signs = check.result === "signs";
   const performance = {
     people: speech ? about.speakers : about.people,
@@ -88,18 +115,18 @@ export function Result() {
   });
 
   return (
-    <Screen title={RESULT_TITLE[check.result!]} petals={5} text={<p className="text-quiet">{TYPE_NAME[check.type]}, {dateText(check.createdAt)}. {whoText(check.case)}</p>}>
+    <Screen title={RESULT_TITLE[check.result as "signs" | "noClearSigns"]} petals={5} text={<p className="text-quiet">{TYPE_NAME[check.type]}, {dateText(check.createdAt)}. {whoText(check.case)}</p>}>
       {check.case.forWhom === "example" && <Note>Example: these numbers are invented and belong to nobody.</Note>}
 
       <div className={`rounded-lg border-l-4 px-4 py-3 ${signs ? "border-sun bg-sun/15" : "border-petal bg-sky/40"}`}>
         <h2 className="text-lg font-bold">{NEXT_STEP_TITLE}</h2>
-        <p>{nextStep(check.result!, check.type)}</p>
+        <p>{nextStep(check.result as "signs" | "noClearSigns", check.type)}</p>
         <p className="mt-2">{URGENT}</p>
       </div>
 
       <div>
         <h2 className="text-lg font-bold">{NOT_A_DIAGNOSIS}</h2>
-        <p>{diagnosisNote(check.result!)} {performanceText(performance, check.type)}</p>
+        <p>{diagnosisNote(check.result as "signs" | "noClearSigns")} {performanceText(performance, check.type)}</p>
         <p className="mt-2 text-quiet">{SEPARATE(check.type)} Model version: {check.modelVersion}. <Link to={`/models/${check.type}`} className="font-bold text-action underline underline-offset-4">About this model</Link></p>
       </div>
 

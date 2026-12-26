@@ -15,6 +15,9 @@ MODEL.write_text(json.dumps({
     "info": {"version": "test-0", "encoder": "none", "training": {"speakers": 166, "adSpeakers": 87},
              "metrics": {"auc": 0.87, "accuracy": 0.78}, "result": {"cutoff": 0.5, "foundSignsInAD": 0.8, "foundSignsInCN": 0.24}},
     "parameters": {"mean": [0.0] * 768, "scale": [1.0] * 768, "coef": [2.0, 1.0] + [0.0] * 766, "intercept": -0.5},
+    # wide limits: every test recording counts as close enough
+    "outOfRange": {"pcaMean": [0.0] * 768, "components": [[1.0] + [0.0] * 767, [0.0, 1.0] + [0.0] * 766],
+                   "variance": [1.0, 1.0], "t2Limit": 1e9, "qLimit": 1e9},
 }))
 os.environ.update(SPEECH_MODEL_FILE=str(MODEL), SPEECH_ENCODER="fake", SPEECH_SERVICE_KEY="k")
 
@@ -82,6 +85,8 @@ def test_scores_in_the_background_shows_progress_and_drops_the_recording():
         time.sleep(0.05)
     assert j["state"] == "done" and j["progress"] == 1.0
     assert 0 < j["result"]["probability"] < 1
+    assert j["result"]["distance"]["tooDifferent"] is False
+    assert set(j["result"]["distance"]) == {"tooDifferent", "t2", "q", "t2Limit", "qLimit"}
     assert service.jobs[jid]["wave"] is None  # FR-20
 
 

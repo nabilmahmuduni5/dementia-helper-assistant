@@ -44,6 +44,7 @@ const checkOut = (k: CheckDoc, c: CaseDoc) => ({
   result: k.result,
   topReasons: k.topReasons,
   modelVersion: k.modelVersion,
+  distance: k.distance as null | { tooDifferent: boolean; t2: number; q: number; t2Limit: number; qLimit: number },
 });
 /** What the result screen says about how well the model did in the thesis tests (FR-21). */
 /** What the result screen says about how well an MRI model version did in the thesis tests (FR-21) */
@@ -151,6 +152,34 @@ export function checkRoutes() {
     res.status(201).json({ check: checkOut(check, theCase), about: mriAbout(model) });
   });
 
+  // All of the owner's checks as a CSV file: for the volunteer test in docs/volunteer-test.md.
+  // It holds the raw estimate even when the screen showed no result, so "before" and "after" the
+  // "too different" check can be compared on the same recordings.
+  r.get("/export.csv", async (req, res) => {
+    const userId = currentUser(req)._id;
+    const checks = await CheckModel.find({ ownerId: userId }).sort({ createdAt: 1 });
+    const cases = new Map((await CaseModel.find({ ownerId: userId })).map((c) => [String(c._id), c]));
+    const head = ["date", "code", "for_whom", "check", "status", "result_shown", "raw_estimate", "would_have_said_signs",
+      "too_different", "t2", "t2_limit", "q", "q_limit", "recording_seconds", "speech_seconds", "model_version"];
+    const rows = checks.map((k) => {
+      const c = cases.get(String(k.caseId));
+      const d = k.distance as null | { tooDifferent: boolean; t2: number; t2Limit: number; q: number; qLimit: number };
+      const i = k.inputs as { seconds?: number; speechSeconds?: number };
+      const cutoff = k.type === "mri" ? mriModel(k.modelVersion).info.result.cutoff : ((k.about as { cutoff?: number } | null)?.cutoff ?? 0.5);
+      return [
+        k.createdAt.toISOString(), c?.code ?? "", c?.forWhom ?? "", k.type, k.status, k.result ?? "",
+        k.probability == null ? "" : k.probability.toFixed(4),
+        k.probability == null ? "" : k.probability >= cutoff ? "yes" : "no",
+        d ? (d.tooDifferent ? "yes" : "no") : "", d?.t2 ?? "", d?.t2Limit ?? "", d?.q ?? "", d?.qLimit ?? "",
+        i.seconds ?? "", i.speechSeconds ?? "", k.modelVersion,
+      ];
+    });
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader("Content-Disposition", `attachment; filename="my-checks-${new Date().toISOString().slice(0, 10)}.csv"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send([head, ...rows].map((r) => r.join(",")).join("\n") + "\n");
+  });
+
   // Whether the speech check can be used on this server right now
   r.get("/speech/status", async (_req, res) => void res.json(await speechStatus()));
 
@@ -203,6 +232,7 @@ export function checkRoutes() {
     const theCase = check && (await CaseModel.findOne({ _id: check.caseId, ownerId: userId }));
     if (!check || !theCase) throw notFound();
     if (check.status !== "done" || !check.result || check.probability === null) throw new AppError(409, "NOT_READY", "This check has no result yet.");
+    if (check.result === "tooDifferent") throw new AppError(409, "NO_RESULT", "This check gave no result, so there is no report.");
     const content = reportContent({ ...(checkOut(check, theCase) as unknown as ReportCheck), createdAt: check.createdAt }, reportAbout(check));
     const { pdf } = await renderReport(content);
     res.setHeader("Content-Type", "application/pdf");

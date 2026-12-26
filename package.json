@@ -20,7 +20,8 @@
     "build": "npm run build -w frontend",
     "speech:setup": "node scripts/speech-setup.mjs",
     "test:speech": "node scripts/speech-test.mjs",
-    "make-admin": "npm run make-admin -w backend --"
+    "make-admin": "npm run make-admin -w backend --",
+    "summarise": "node scripts/summarise-checks.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",

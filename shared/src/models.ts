@@ -34,7 +34,7 @@ export const MODEL_TEXT = {
   speech: {
     name: "Speech model",
     what: "Looks for signs of Alzheimer's disease in the sound of a person's voice while they describe a picture in English.",
-    how: "WavLM, a large speech model by Microsoft, turns each 20 seconds of sound into 768 numbers. A logistic regression then weighs these numbers into an estimate between 0 and 100. It listens to how a person speaks, not to the meaning of the words.",
+    how: "WavLM, a large speech model by Microsoft, turns each 20 seconds of sound into 768 numbers. A logistic regression then weighs these numbers into an estimate between 0 and 100. It listens to how a person speaks, not to the meaning of the words. Before it gives a result, it checks that the recording is close enough to the ones it learned from; if not, it gives no result. That limit was measured on ADReSSo speakers it had not heard.",
     data: "Recordings of 166 English speakers from ADReSSo 2021, a research challenge. About half had Alzheimer's disease. They all described the same picture, the \"Cookie Theft\" picture.",
     limits: [
       "It learned from only 166 people, so its numbers are uncertain.",

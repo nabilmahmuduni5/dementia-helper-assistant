@@ -82,7 +82,7 @@ export type ForWhom = "me" | "other" | "example";
 export interface CaseInfo { id: string; code: string; forWhom: ForWhom }
 export type CheckType = "mri" | "speech";
 export type Status = "processing" | "done" | "failed";
-export interface CheckSummary { id: string; createdAt: string; type: CheckType; status: Status; result: "signs" | "noClearSigns" | null; case: CaseInfo }
+export interface CheckSummary { id: string; createdAt: string; type: CheckType; status: Status; result: "signs" | "noClearSigns" | "tooDifferent" | null; case: CaseInfo }
 export interface SpeechInputs { seconds: number; speechSeconds: number; consentAt: string; english: true }
 export interface Check extends CheckSummary {
   progress: number;
@@ -94,8 +94,9 @@ export interface Check extends CheckSummary {
   probability: number | null;
   topReasons: { input: string; direction: "raises" | "lowers" }[];
   modelVersion: string;
+  distance: null | { tooDifferent: boolean; t2: number; q: number; t2Limit: number; qLimit: number };
 }
 export interface About { version: string; people: number; visits: number; adShare: number; auc: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number; wrong: number }
 export interface SpeechAbout { version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number; wrong?: number }
 export interface CheckAnswer { check: Check; about: About & SpeechAbout }
-export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "LOAD_FAILED" };
+export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "OLD_MODEL" | "LOAD_FAILED" };

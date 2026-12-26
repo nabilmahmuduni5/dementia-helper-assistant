@@ -16,7 +16,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI, Header, HTTPException, Request
 
 from audio import AudioProblem, check_recording, read_wav
-from speech_model import SpeechModel, model_files
+from speech_model import OldModel, SpeechModel, model_files
 
 KEY = os.environ.get("SPEECH_SERVICE_KEY", "")
 state: dict = {"models": {}, "problem": None, "loading": True}
@@ -36,6 +36,9 @@ def load_model():
         models.sort(key=lambda m: (m.info.get("trainedOn", ""), m.info["version"]), reverse=True)
         state["models"] = {m.info["version"]: m for m in models}
         print(f"Speech check ready ({', '.join(state['models'])}).", flush=True)
+    except OldModel as e:
+        state["problem"] = "OLD_MODEL"
+        print(e, flush=True)
     except Exception as e:  # shown on the status page instead of crashing the service
         state["problem"] = "LOAD_FAILED"
         print("The speech model could not be loaded:", e, flush=True)
@@ -74,8 +77,9 @@ def run(job_id: str):
                 job.update(progress=0.1 + 0.85 * done / total, stage=f"Listening: part {done} of {total}")
 
             x = model.embed(job["wave"], step)
-            p = model.probability(x)
-            job.update(state="done", progress=1.0, stage="Done", result={"probability": p, "modelVersion": model.info["version"]})
+            # The estimate is kept for the researcher's export, but the app shows no result when the recording is too different
+            job.update(state="done", progress=1.0, stage="Done", result={
+                "probability": model.probability(x), "modelVersion": model.info["version"], "distance": model.out_of_range.judge(x)})
     except Exception as e:
         print("A speech check failed:", e, flush=True)
         job.update(state="failed", error="The recording could not be checked. Please try again.")

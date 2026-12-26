@@ -10,7 +10,7 @@ process.env.JWT_SECRET = "test-secret-test-secret-test-secret-1234";
 process.env.SPEECH_SERVICE_KEY = "service-key";
 
 // --- the stand-in service ---
-const fake = { ready: true, received: [] as number[], polls: 0, refuse: null as null | { code: string; message: string } };
+const fake = { ready: true, received: [] as number[], polls: 0, refuse: null as null | { code: string; message: string }, tooDifferent: false, problem: "NO_MODEL" };
 const info = { version: "speech-test-1", training: { speakers: 166 }, metrics: { auc: 0.87, accuracy: 0.78 }, result: { cutoff: 0.5, foundSignsInAD: 0.8, foundSignsInCN: 0.24 } };
 let service: Server;
 
@@ -21,7 +21,7 @@ beforeAll(async () => {
   service = createServer((req, res) => {
     const send = (status: number, body: unknown) => { res.writeHead(status, { "content-type": "application/json" }); res.end(JSON.stringify(body)); };
     if (req.headers["x-service-key"] !== "service-key") return send(401, {});
-    if (req.url === "/status") return send(200, { ready: fake.ready, loading: false, problem: fake.ready ? null : "NO_MODEL", info: fake.ready ? info : null });
+    if (req.url === "/status") return send(200, { ready: fake.ready, loading: false, problem: fake.ready ? null : fake.problem, info: fake.ready ? info : null });
     if (req.url?.startsWith("/jobs?version=speech-test-1") && req.method === "POST") {
       const parts: Buffer[] = [];
       req.on("data", (c: Buffer) => parts.push(c));
@@ -34,7 +34,7 @@ beforeAll(async () => {
     }
     if (req.url === "/jobs/job1") {
       fake.polls++;
-      return send(200, fake.polls < 2 ? { state: "listening", stage: "Listening: part 1 of 4", progress: 0.3 } : { state: "done", stage: "Done", progress: 1, result: { probability: 0.71, modelVersion: "speech-test-1" } });
+      return send(200, fake.polls < 2 ? { state: "listening", stage: "Listening: part 1 of 4", progress: 0.3 } : { state: "done", stage: "Done", progress: 1, result: { probability: fake.tooDifferent ? 0.98 : 0.71, modelVersion: "speech-test-1", distance: { tooDifferent: fake.tooDifferent, t2: fake.tooDifferent ? 4.2 : 0.8, t2Limit: 1.06, q: 0.02, qLimit: 0.033 } } });
     }
     send(404, {});
   });
@@ -59,7 +59,7 @@ afterAll(async () => {
 });
 beforeEach(async () => {
   for (const m of db.allModels) await m.collection.deleteMany({});
-  Object.assign(fake, { ready: true, received: [], polls: 0, refuse: null });
+  Object.assign(fake, { ready: true, received: [], polls: 0, refuse: null, tooDifferent: false, problem: "NO_MODEL" });
 });
 
 async function join(email: string) {
@@ -124,6 +124,40 @@ describe("release 3 speech check", () => {
     await waitDone(auth, r.body.check.id);
     const pdf = await request(app).get(`/api/checks/${r.body.check.id}/report`).set(auth).expect(200);
     expect(pdf.headers["content-type"]).toBe("application/pdf");
+  });
+
+  it("gives no result for a recording that is too different, but keeps the raw estimate for the owner's table", async () => {
+    const auth = await join("a@example.com");
+    fake.tooDifferent = true;
+    const r = await upload(auth).expect(202);
+    const done = await waitDone(auth, r.body.check.id);
+    expect(done).toMatchObject({ status: "done", result: "tooDifferent", distance: { tooDifferent: true, t2: 4.2 } });
+    expect((await request(app).get(`/api/checks/${done.id}/report`).set(auth).expect(409)).body.error.code).toBe("NO_RESULT");
+    expect((await request(app).get("/api/checks").set(auth)).body.checks[0].result).toBe("tooDifferent");
+
+    fake.tooDifferent = false;
+    fake.polls = 0;
+    await waitDone(auth, (await upload(auth).expect(202)).body.check.id);
+    const csv = (await request(app).get("/api/checks/export.csv").set(auth).expect(200)).text.trim().split("\n");
+    expect(csv[0]).toContain("raw_estimate,would_have_said_signs,too_different");
+    expect(csv).toHaveLength(3);
+    const col = (line: string, name: string) => line.split(",")[csv[0]!.split(",").indexOf(name)];
+    expect([col(csv[1]!, "result_shown"), col(csv[1]!, "would_have_said_signs"), col(csv[1]!, "too_different")]).toEqual(["tooDifferent", "yes", "yes"]);
+    expect([col(csv[2]!, "result_shown"), col(csv[2]!, "too_different")]).toEqual(["signs", "no"]);
+  });
+
+  it("the table holds only the owner's checks", async () => {
+    const ana = await join("a@example.com");
+    const ben = await join("b@example.com");
+    await waitDone(ana, (await upload(ana).expect(202)).body.check.id);
+    expect((await request(app).get("/api/checks/export.csv").set(ben).expect(200)).text.trim().split("\n")).toHaveLength(1);
+    await request(app).get("/api/checks/export.csv").expect(401);
+  });
+
+  it("says when the model file is too old for the check", async () => {
+    const auth = await join("a@example.com");
+    Object.assign(fake, { ready: false, problem: "OLD_MODEL" });
+    expect((await request(app).get("/api/checks/speech/status").set(auth)).body).toEqual({ available: false, reason: "OLD_MODEL" });
   });
 
   it("FR-08 keeps speech checks private", async () => {

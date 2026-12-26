@@ -10,6 +10,3 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
-ml-service/model/speech-model.json
-ml-service/.venv/
-__pycache__/

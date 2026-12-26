@@ -7,7 +7,8 @@ import { activeVersion } from "./models.ts";
 export interface SpeechAbout {
   version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number; wrong: number;
 }
-export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "LOAD_FAILED" };
+export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: SpeechOff };
+export type SpeechOff = "OFF" | "LOADING" | "NO_MODEL" | "OLD_MODEL" | "LOAD_FAILED";
 export interface SpeechModelInfo {
   version: string; method?: string; encoder: string; trainedOn?: string;
   training: { speakers: number; adSpeakers?: number; source?: string };
@@ -26,14 +27,14 @@ export const toAbout = (i: ModelInfo): SpeechAbout => ({
 });
 
 /** The versions the speech service has loaded, newest first. Empty when it is off. */
-export async function speechModels(): Promise<{ models: ModelInfo[]; reason?: "OFF" | "LOADING" | "NO_MODEL" | "LOAD_FAILED" }> {
+export async function speechModels(): Promise<{ models: ModelInfo[]; reason?: SpeechOff }> {
   try {
     const r = await call("/status");
     if (!r.ok) return { models: [], reason: "OFF" };
     const s = (await r.json()) as { ready: boolean; loading: boolean; problem: string | null; models?: ModelInfo[]; info: ModelInfo | null };
     if (s.ready) return { models: s.models ?? (s.info ? [s.info] : []) };
     if (s.loading) return { models: [], reason: "LOADING" };
-    return { models: [], reason: s.problem === "NO_MODEL" ? "NO_MODEL" : "LOAD_FAILED" };
+    return { models: [], reason: s.problem === "NO_MODEL" || s.problem === "OLD_MODEL" ? s.problem : "LOAD_FAILED" };
   } catch {
     return { models: [], reason: "OFF" };
   }
@@ -78,14 +79,19 @@ export async function followSpeechJob(checkId: string, jobId: string, about: Spe
       if (Date.now() - started > 15 * 60_000) return void (await fail("This took too long. Please try again."));
       const r = await call(`/jobs/${jobId}`);
       if (!r.ok) return void (await fail("The speech check stopped. Please try again."));
-      const j = (await r.json()) as { state: string; stage: string; progress: number; error?: string; result?: { probability: number; modelVersion: string } };
+      const j = (await r.json()) as {
+        state: string; stage: string; progress: number; error?: string;
+        result?: { probability: number; modelVersion: string; distance?: { tooDifferent: boolean } };
+      };
       if (j.state === "failed") return void (await fail(j.error ?? "The recording could not be checked. Please try again."));
       if (j.state === "done" && j.result) {
         await CheckModel.updateOne({ _id: checkId }, {
           $set: {
             status: "done", progress: 1, stage: "Done",
             probability: j.result.probability,
-            result: j.result.probability >= about.cutoff ? "signs" : "noClearSigns",
+            // The estimate is stored for the owner's own export, but a recording that is too different gets no result
+            result: j.result.distance?.tooDifferent ? "tooDifferent" : j.result.probability >= about.cutoff ? "signs" : "noClearSigns",
+            distance: j.result.distance ?? null,
             modelVersion: j.result.modelVersion,
           },
         });

@@ -18,8 +18,11 @@ const checkSchema = new Schema(
     /** Inputs outside the thesis data (FR-11) */
     warnings: { type: [String], default: [] },
     probability: { type: Number, default: null },
-    /** signs = "worth showing to a doctor", noClearSigns = "no clear signs" (FR-30) */
-    result: { type: String, enum: ["signs", "noClearSigns", null], default: null },
+    /** signs = "worth showing to a doctor", noClearSigns = "no clear signs" (FR-30).
+     *  tooDifferent = no result: the recording is too different from the training recordings. */
+    result: { type: String, enum: ["signs", "noClearSigns", "tooDifferent", null], default: null },
+    /** Speech: how far the recording is from the training recordings, and the limits (the "too different" check) */
+    distance: { type: Schema.Types.Mixed, default: null },
     topReasons: { type: [{ input: String, direction: { type: String, enum: ["raises", "lowers"] }, _id: false }], default: [] },
     modelVersion: { type: String, default: "" },
     /** For speech checks: how well the model did in the thesis tests, as it was when this check ran */

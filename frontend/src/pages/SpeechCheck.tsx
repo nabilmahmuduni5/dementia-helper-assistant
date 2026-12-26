@@ -14,6 +14,7 @@ const WHY_OFF = {
   OFF: "The speech check is not switched on yet. On a computer of your own, see the README, step \"Speech check\".",
   LOADING: "The speech check is starting. This takes up to a few minutes the first time. Try again soon.",
   NO_MODEL: "The speech model file is missing. See the README, step \"Speech model\".",
+  OLD_MODEL: "The speech model file is from an older export, without the \"too different\" check. Run the new export cell on Kaggle and replace the file. See the README, step \"Speech model\".",
   LOAD_FAILED: "The speech model could not be loaded. Look at the terminal for the reason.",
 } as const;
 
@@ -76,7 +77,7 @@ export function SpeechCheck() {
     setProblem(undefined);
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     } catch {
       setProblem("The microphone could not be used. Allow the microphone for this site, or upload a recording instead.");
       return;

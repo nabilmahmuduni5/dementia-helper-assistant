@@ -10,6 +10,13 @@ export const RESULT_TITLE: Record<ResultKind, string> = {
   noClearSigns: "We found no clear signs. See a doctor if you are worried",
 };
 export const RESULT_SHORT: Record<ResultKind, string> = { signs: "Signs worth showing to a doctor", noClearSigns: "No clear signs" };
+/** No result: the speech recording is too different from the training recordings (the "too different" check) */
+export const TOO_DIFFERENT = {
+  title: "We could not give a result for this recording",
+  short: "No result: recording too different",
+  why: "This recording is too different from the recordings the speech check learned from. This can happen because of age, accent, the microphone or the room. A result would not be reliable, so we give none.",
+  next: "If you are worried about memory, see a doctor. You can also try the MRI check, or record again in a quiet room, close to the microphone.",
+};
 export const CHECK_NAME: Record<CheckKind, string> = { mri: "MRI check", speech: "Speech check" };
 
 /** FR-31: the next step, shown with every result */
