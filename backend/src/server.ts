@@ -20,4 +20,4 @@ for (let tries = 0; ; tries++) {
   }
 }
 await failInterruptedChecks();
-console.log("READY. Open http://localhost:5173");
+console.log(`READY. Open ${config.NODE_ENV === "production" ? config.APP_URL : "http://localhost:5173"}`);

@@ -12,7 +12,8 @@ import { deleteSchema, forgotSchema, loginSchema, registerSchema, resetSchema } 
 
 const DAY = 86_400_000;
 const COOKIE = "session";
-const cookieOptions = { httpOnly: true, sameSite: "strict", secure: config.NODE_ENV === "production", path: "/api" } as const;
+/** The session cookie is https-only whenever the page came over https (online, or through a tunnel). */
+const cookieOptions = (req: Request) => ({ httpOnly: true, sameSite: "strict", secure: req.secure, path: "/api" }) as const;
 
 const limit = (max: number) =>
   rateLimit({
@@ -33,7 +34,7 @@ async function startSession(user: UserDocument, res: Response) {
   const token = randomToken();
   const expiresAt = new Date(Date.now() + 30 * DAY);
   await SessionModel.create({ userId: user._id, tokenHash: hashToken(token), expiresAt });
-  res.cookie(COOKIE, token, { ...cookieOptions, expires: expiresAt });
+  res.cookie(COOKIE, token, { ...cookieOptions(res.req), expires: expiresAt });
   return { accessToken: await createAccessToken(user.id), user: publicUser(user) };
 }
 const sessionHash = (req: Request) => {
@@ -89,7 +90,7 @@ export function authRoutes() {
     const user = session ? await UserModel.findById(session.userId) : null;
     if (!user || user.status === "blocked") {
       if (session) await SessionModel.deleteOne({ _id: session._id });
-      res.clearCookie(COOKIE, cookieOptions);
+      res.clearCookie(COOKIE, cookieOptions(req));
       throw user ? blocked() : new AppError(401, "LOGIN_REQUIRED", "Please log in to continue.");
     }
     res.json({ accessToken: await createAccessToken(user.id), user: publicUser(user) });
@@ -98,7 +99,7 @@ export function authRoutes() {
     const tokenHash = sessionHash(req);
     const session = tokenHash ? await SessionModel.findOneAndDelete({ tokenHash }) : null;
     if (session) await audit(session.userId, "logout");
-    res.clearCookie(COOKIE, cookieOptions);
+    res.clearCookie(COOKIE, cookieOptions(req));
     res.status(204).end();
   });
 
@@ -144,7 +145,7 @@ export function authRoutes() {
     }
     await deleteAccount(user._id);
     await audit(user._id, "account_deleted");
-    res.clearCookie(COOKIE, cookieOptions);
+    res.clearCookie(COOKIE, cookieOptions(req));
     res.status(204).end();
   });
 

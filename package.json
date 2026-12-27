@@ -21,10 +21,15 @@
     "speech:setup": "node scripts/speech-setup.mjs",
     "test:speech": "node scripts/speech-test.mjs",
     "make-admin": "npm run make-admin -w backend --",
-    "summarise": "node scripts/summarise-checks.mjs"
+    "summarise": "node scripts/summarise-checks.mjs",
+    "start": "npm run build && npm run serve",
+    "serve": "node scripts/settings.mjs && node scripts/start.mjs"
   },
   "devDependencies": {
     "concurrently": "^10.1.0",
     "typescript": "~5.9.3"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
   }
 }

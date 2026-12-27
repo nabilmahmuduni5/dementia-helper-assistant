@@ -10,3 +10,5 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
+ml-service/.venv/
+ml-service/model/speech-model.json

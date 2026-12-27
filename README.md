@@ -31,6 +31,43 @@ npm run dev
 
 On your phone: use the same Wi-Fi and open the "Network" address that the terminal shows.
 
+## Use it on other devices
+
+`npm start` builds the screens and runs everything on **one address, port 4000**. Development (`npm run dev`, port 5173) is only for changing the code.
+
+### A phone on the same Wi-Fi (quickest)
+
+1. Run `npm start`.
+2. Find your laptop's address: in a terminal, run `ipconfig` and read "IPv4 Address", such as 192.168.0.105.
+3. On the phone, open `http://192.168.0.105:4000`. If Windows asks about the firewall, allow Node.js on private networks.
+
+Browsers allow the microphone only on `https` addresses, so here the speech check offers **upload** only.
+
+### Any device, anywhere, with https (for testing and showing)
+
+A free Cloudflare tunnel gives your laptop a temporary `https` address. The microphone works too, and no account is needed.
+
+1. Install it once: `winget install --id Cloudflare.cloudflared`
+2. In `.env`, set `TRUST_PROXY=1`.
+3. Terminal 1: `npm start`
+4. Terminal 2: `cloudflared tunnel --url http://localhost:4000`
+5. It prints an address such as `https://plain-words-like-this.trycloudflare.com`. Open it on any phone or laptop.
+
+Things to know:
+
+- The address works only while your laptop and both terminals are running.
+- You get a new address each time you start the tunnel.
+- For password-reset emails, put the address in `APP_URL` in `.env` and restart `npm start`.
+- Anyone with the address can open the app. Share it only with people who test it.
+
+### Online all the time (later)
+
+`render.yaml` puts the app on Render with a free MongoDB Atlas database (see "MongoDB Atlas" below). The speech check stays off online, because it needs about 2 GB of memory and the ADReSSo data owner's permission. Settle the OASIS-3 and ADReSSo data permissions with your supervisor before the app is online for other people.
+
+### Full test
+
+`docs/test-checklist.md` lists every step to try, with what should happen.
+
 ## The database
 
 The app finds a database by itself, in this order:

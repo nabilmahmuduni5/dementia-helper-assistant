@@ -1,0 +1,25 @@
+# Optional: put the app online on Render (https://render.com) with this file ("Blueprint").
+# The speech check stays off online: it needs about 2 GB of memory and the ADReSSo data owner's permission.
+services:
+  - type: web
+    name: dementia-helper-assistant
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run serve
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22.12.0"
+      - key: MONGODB_URI
+        sync: false        # paste your MongoDB Atlas connection string when Render asks
+      - key: APP_URL
+        sync: false        # your Render address, such as https://dementia-helper-assistant.onrender.com
+      - key: JWT_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: EMAIL_USER
+        sync: false
+      - key: EMAIL_PASSWORD
+        sync: false
