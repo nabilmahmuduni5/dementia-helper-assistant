@@ -1,12 +1,13 @@
 import { useMemo, useRef, useState } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router";
-import { EMPTY_INPUTS, EXAMPLE_INPUTS, fmt, INPUT_LABELS, judge, NUMBER_INPUTS, readMriCsv, type MriInputs, type NumberInput, type NumberKey } from "@app/shared";
+import { EMPTY_INPUTS, EXAMPLE_INPUTS, fmt, INPUT_LABELS, judge, NUMBER_INPUTS, readMriReport, type FoundValue, type MriInputs, type NumberInput, type NumberKey } from "@app/shared";
+import { pdfText } from "../lib/pdfText.ts";
 import { Screen } from "../components/Shell.tsx";
 import { Button, Choices, Field, Note, Problem } from "../components/ui.tsx";
 import { request, type CheckAnswer, type ForWhom } from "../lib/api.ts";
 import { useSubmit } from "../lib/useSubmit.ts";
 
-interface Start { forWhom?: ForWhom; consent?: boolean; caseId?: string; code?: string }
+interface Start { forWhom?: ForWhom; consent?: boolean; caseId?: string; code?: string; pair?: boolean }
 type Texts = Record<NumberKey, string>;
 type Apoe = "0" | "1" | "2" | "unknown";
 
@@ -28,7 +29,8 @@ export function MriCheck() {
   const [apoe, setApoe] = useState<Apoe | null>(example ? String(EXAMPLE_INPUTS.apoeE4Count) as Apoe : null);
   const [sex, setSex] = useState<"female" | "male" | null>(example ? EXAMPLE_INPUTS.sex : null);
   const [shown, setShown] = useState<Set<string>>(new Set());
-  const [csvNote, setCsvNote] = useState<string>();
+  const [reading, setReading] = useState<{ found: FoundValue[]; missing: string[]; problem?: string; name: string } | null>(null);
+  const [readingBusy, setReadingBusy] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const { busy, error, fields, run } = useSubmit();
 
@@ -52,19 +54,34 @@ export function MriCheck() {
     window.scrollTo(0, 0);
   };
   const send = () => run(async () => {
-    const body = start.caseId ? { caseId: start.caseId, inputs } : { forWhom: start.forWhom, consent: start.consent, inputs };
+    const body = { ...(start.caseId ? { caseId: start.caseId } : { forWhom: start.forWhom, consent: start.consent }), inputs, pair: !!start.pair };
     const r = await request<CheckAnswer>("POST", "/api/checks/mri", body);
-    navigate(`/checks/${r.check.id}`, { replace: true });
+    // "Both checks": go on to the speech check for the same person
+    if (r.check.pairId) navigate("/check/speech", { replace: true, state: { caseId: r.check.case.id, code: r.check.case.code, pairId: r.check.pairId, forWhom: r.check.case.forWhom } });
+    else navigate(`/checks/${r.check.id}`, { replace: true });
   });
 
-  const readCsv = async (f: File) => {
-    const r = readMriCsv(await f.text());
-    if (r.problem) return setCsvNote(r.problem);
-    setTexts((t) => ({ ...t, ...Object.fromEntries(r.found.filter((k) => k in t).map((k) => [k, String(r.values[k])])) }));
-    if (r.found.includes("sex")) setSex(r.values.sex);
-    if (r.found.includes("apoeE4Count")) setApoe(String(r.values.apoeE4Count) as Apoe);
-    setCsvNote(`Filled in from the file: ${r.found.map((k) => INPUT_LABELS[k]).join(", ")}. Check each number.`);
+  // Reads the numbers from a report file, in the browser. The user then checks each one against the report.
+  const readReport = async (f: File) => {
+    setReadingBusy(true);
+    try {
+      const pdf = /\.pdf$/i.test(f.name) || f.type === "application/pdf";
+      const text = pdf ? await pdfText(f) : await f.text();
+      const r = readMriReport(text, f.name);
+      const keys = r.found.map((x) => x.key);
+      setTexts((t) => ({ ...t, ...Object.fromEntries(r.found.filter((x) => x.key in t).map((x) => [x.key, String(x.value)])) }));
+      if (keys.includes("sex")) setSex(r.values.sex);
+      if (keys.includes("apoeE4Count")) setApoe(String(r.values.apoeE4Count) as Apoe);
+      const missing = brainInputs.filter((i) => !keys.includes(i.key)).map((i) => i.label);
+      setReading({ found: r.found, missing, problem: r.problem, name: f.name });
+      if (keys.length) setShown((old) => new Set([...old, ...keys]));
+    } catch {
+      setReading({ found: [], missing: [], problem: "This file could not be opened. Use a PDF with text, a FreeSurfer .stats file, or a CSV file.", name: f.name });
+    } finally {
+      setReadingBusy(false);
+    }
   };
+
 
   const field = (i: NumberInput) => (
     <Field
@@ -86,7 +103,7 @@ export function MriCheck() {
       petals={Math.round((filled / 9) * 5)}
       text={
         <>
-          <p className="font-bold text-quiet">Step {step + 1} of 3</p>
+          <p className="font-bold text-quiet">{start.pair ? `Part 1 of 2, MRI check: step ${step + 1} of 3` : `Step ${step + 1} of 3`}</p>
           {who && <p>{who}</p>}
           {step === 0 && <p>You need an MRI report that lists brain volumes in mm³, as made by programs such as FreeSurfer. A doctor or scan centre can give you one. The pictures alone are not enough.</p>}
           {step === 1 && <p>Only sex is needed. Leave the rest empty if you don't know it.</p>}
@@ -97,10 +114,27 @@ export function MriCheck() {
       {step === 0 && (
         <>
           <div>
-            <Button look="second" onClick={() => file.current?.click()}>Fill in from a CSV file</Button>
-            <input ref={file} type="file" accept=".csv,.txt,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void readCsv(f); e.target.value = ""; }} />
-            <p className="mt-1.5 text-quiet">Optional. <a href="/example-brain-volumes.csv" download className="font-bold text-action underline underline-offset-4">Download an example file</a> to see the pattern.</p>
-            {csvNote && <Note>{csvNote}</Note>}
+            <Button look="second" busy={readingBusy} onClick={() => file.current?.click()}>Read the numbers from a report</Button>
+            <input ref={file} type="file" accept=".pdf,.stats,.txt,.csv,application/pdf,text/plain,text/csv" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) void readReport(f); e.target.value = ""; }} />
+            <p className="mt-1.5 text-quiet">A volume report as PDF, a FreeSurfer <code>aseg.stats</code> file, or a CSV file. It is read on this device and not uploaded. <a href="/example-report.pdf" download className="font-bold text-action underline underline-offset-4">Try an example report</a>.</p>
+            {reading && (
+              <div className="mt-3 space-y-2 rounded-lg border-2 border-sky px-4 py-3" role="status">
+                {reading.problem && !reading.found.length ? <p className="font-bold text-alarm">{reading.problem}</p> : (
+                  <>
+                    <p className="font-bold">Read from {reading.name}. Check each number against the report:</p>
+                    <ul className="space-y-1.5">
+                      {reading.found.map((x) => (
+                        <li key={x.key}>
+                          <b>{INPUT_LABELS[x.key]}:</b> {typeof x.value === "number" ? fmt(x.value) : x.value === "female" ? "Female" : "Male"}{x.note && <span className="text-quiet"> ({x.note})</span>}
+                          <span className="block text-sm text-quiet wrap-anywhere">from: {x.from}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    {reading.missing.length > 0 && <Note>Not found in the report, please type: {reading.missing.join(", ")}.</Note>}
+                  </>
+                )}
+              </div>
+            )}
           </div>
           {brainInputs.map(field)}
         </>

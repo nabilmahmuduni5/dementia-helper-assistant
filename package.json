@@ -28,8 +28,5 @@
   "devDependencies": {
     "concurrently": "^10.1.0",
     "typescript": "~5.9.3"
-  },
-  "allowScripts": {
-    "esbuild@0.28.2": true
   }
 }

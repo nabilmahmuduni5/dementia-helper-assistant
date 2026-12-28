@@ -69,3 +69,37 @@ describe("FR-32 no screen, report or email says 'you have' with dementia", () =>
     }
   });
 });
+
+import { BOTH_TEXT, bothNextStep, combine } from "@app/shared";
+import { bothReportContent } from "../src/services/report.ts";
+
+describe("Both checks: the either-positive rule (not late fusion)", () => {
+  it("signs in either check means signs", () => {
+    expect(combine("signs", "noClearSigns").kind).toBe("signs");
+    expect(combine("noClearSigns", "signs").kind).toBe("signs");
+    expect(combine("signs", "signs").kind).toBe("signs");
+    expect(combine("noClearSigns", "noClearSigns")).toEqual({ kind: "noClearSigns", title: BOTH_TEXT.noClearSigns, notes: [] });
+  });
+  it("says when the checks disagree, and which found signs", () => {
+    expect(combine("noClearSigns", "signs").notes[0]).toContain("the speech check found signs");
+    expect(combine("signs", "noClearSigns").notes[0]).toContain("the MRI check found signs");
+  });
+  it("uses the MRI check alone when the speech check gave no result, failed or was not done", () => {
+    for (const s of ["tooDifferent", "failed", "notDone"] as const) {
+      const r = combine("signs", s);
+      expect(r.kind).toBe("mriOnly");
+      expect(bothNextStep(r, "signs")).toContain("Make an appointment");
+      expect(bothNextStep(combine("noClearSigns", s), "noClearSigns")).toContain("See a doctor if you are worried");
+    }
+  });
+  it("the report holds both results on one page, says they are never combined, and breaks no wording rule", async () => {
+    const speechCheck = { ...speech, result: "signs" as const, probability: 0.7 };
+    const c = bothReportContent(mri({ result: "noClearSigns", probability: 0.1 }), about, speechCheck, { ...about, method: "WavLM", auc: 0.87 }, combine("noClearSigns", "signs"));
+    const text = allText(c);
+    expect(text).toContain(BOTH_TEXT.signs);
+    expect(text).toContain("never added up or averaged");
+    expect(text).toContain("The checks disagree");
+    expect(breaksWordingRule(text)).toBe(false);
+    expect((await renderReport(c)).pages).toBe(1);
+  });
+});

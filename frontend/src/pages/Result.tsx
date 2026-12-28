@@ -184,7 +184,8 @@ export function Result() {
         )}
       </details>
 
-      <ButtonLink {...againLink}>Check this person again</ButtonLink>
+      {check.pairId && <ButtonLink to={`/both/${check.pairId}`}>See both checks together</ButtonLink>}
+      <ButtonLink look={check.pairId ? "second" : "main"} {...againLink}>Check this person again</ButtonLink>
       <ButtonLink look="second" to="/account">Back to my checks</ButtonLink>
       <Problem error={error} />
       {!asking ? (

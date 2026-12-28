@@ -9,6 +9,7 @@ Helps people look for signs of dementia and decide when to see a doctor. It neve
 | 3 | Speech check: describe a picture aloud or upload a recording, checks of the sound, progress, result | FR-16 to FR-20 |
 | 4 | Results: the same wording everywhere, how often the model was wrong, model version, one-page PDF for the doctor | FR-21 to FR-23, FR-30 to FR-32 |
 | 5 | "How the checks work" with the four thesis studies, a page per model, and administration: users, model versions, activity log | FR-24 to FR-29 |
+| 8 | Both checks: MRI and speech for the same person, side by side, with a cautious either-positive rule (not late fusion) | FR-22 |
 
 All requirements of the SRS are built.
 
@@ -137,6 +138,17 @@ Limits:
 - The thesis recordings described a different picture, the "Cookie Theft" picture. The app shows its own picture, so results may be less reliable. If you have a licensed copy of the original picture, save it as `frontend/public/speech-picture.png`. The app then shows it instead.
 - Browsers allow the microphone only on `localhost` or on `https` addresses. On a phone that opens the app over Wi-Fi, use **Upload a recording** instead.
 
+## Both checks (stage 8)
+
+Under **Start a check**, the choice **Both checks** runs the MRI check, then the speech check, for the same person. The result page shows the two results side by side, each with its own sentence, accuracy and model version. One combined PDF holds both.
+
+This is **not late fusion**: the two estimates are never added up or averaged. The thesis tested late fusion only within each kind of data, and no data set had both an MRI and a speech recording of the same people, so a combination was never tested. Instead a simple, cautious rule gives the next step (`shared/src/both.ts`):
+
+- If **either** check found signs: "At least one check found signs worth showing to a doctor".
+- If **neither** did: "Neither check found clear signs. See a doctor if you are worried".
+- If the checks disagree, the page says so.
+- If the speech check gave no result, failed or was skipped, only the MRI check counts, and the page offers to record again.
+
 ## How the checks work (stage 5)
 
 `/how-it-works` explains the four thesis studies in plain words with simple charts, and needs no login. The numbers are in `frontend/src/data/studies.ts`, copied from the thesis tables. Each study has the same "Result" badge, so the studies that did not work are as easy to see as the ones that did. `/models/mri` and `/models/speech` show each model's training data, test results and limits.
@@ -169,7 +181,17 @@ The result is one of two sentences:
 
 In the thesis tests this cut-off found signs in about 83% of people with Alzheimer's disease, and wrongly found signs in about 17% of people without it.
 
-To try it without a report, choose **Just try it** after "Start a check". `frontend/public/example-brain-volumes.csv` shows the CSV pattern.
+To try it without a report, choose **Just try it** after "Start a check".
+
+**Read the numbers from a report:** on the first MRI step, this button reads the volumes from a file, so they need not be typed (`shared/src/report.ts`).
+
+- It reads a FreeSurfer `aseg.stats` file, a volume-report PDF with text in it (such as volBrain, NeuroQuant or icobrain), a `.txt` file, or a CSV file.
+- Volumes in cm³ or litres are converted to mm³.
+- Left and right hippocampus are added up. Age and sex are read when the report has them.
+- The file is read in the browser and never uploaded.
+- Every number is shown with the line it came from, so the user can compare it with the report. Anything not found stays empty for typing.
+
+It cannot read written reports without numbers ("mild atrophy"), scanned or photographed reports, or the scan images themselves. To try it, use `frontend/public/example-report.pdf`, `example-aseg.stats` or `example-brain-volumes.csv`. All three hold invented numbers.
 
 ## Folders
 

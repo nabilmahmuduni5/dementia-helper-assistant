@@ -1,11 +1,32 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import { BOTH_TEXT, combine } from "@app/shared";
 import { Screen } from "../components/Shell.tsx";
 import { Button, ButtonLink, Card, dateText, Problem, TextLink } from "../components/ui.tsx";
 import { download, post, request, type CheckSummary } from "../lib/api.ts";
 import { shortText, TYPE_NAME, whoText } from "../lib/checks.ts";
 import { useLogin } from "../lib/login.tsx";
 import { useSubmit } from "../lib/useSubmit.ts";
+
+/** The two checks of one "Both checks" session are shown as one row */
+function group(checks: CheckSummary[]) {
+  const out: { pairId: string | null; items: CheckSummary[] }[] = [];
+  for (const c of checks) {
+    const g = c.pairId ? out.find((o) => o.pairId === c.pairId) : undefined;
+    if (g) g.items.push(c);
+    else out.push({ pairId: c.pairId, items: [c] });
+  }
+  return out;
+}
+/** The same either-positive rule as the "Both checks" page, for the list */
+function bothShort(items: CheckSummary[]) {
+  const mri = items.find((c) => c.type === "mri");
+  const speech = items.find((c) => c.type === "speech"); // newest first
+  if (speech?.status === "processing") return BOTH_TEXT.short.waiting;
+  const outcome = !speech ? "notDone" : speech.status === "failed" ? "failed" : (speech.result as "signs" | "noClearSigns" | "tooDifferent");
+  const s = combine(mri!.result as "signs" | "noClearSigns", outcome);
+  return s.kind === "mriOnly" ? `${BOTH_TEXT.short.mriOnly}; MRI: ${mri!.result === "signs" ? "signs" : "no clear signs"}` : BOTH_TEXT.short[s.kind];
+}
 
 export function Account() {
   const { user, end } = useLogin();
@@ -31,14 +52,23 @@ export function Account() {
         {checks?.length === 0 && <p className="mt-3">No checks yet. Start one, or first try it with example numbers.</p>}
         {!!checks?.length && (
           <ul className="mt-3 space-y-2.5">
-            {checks.map((c) => (
-              <li key={c.id}>
-                <Card to={`/checks/${c.id}`}>
-                  <span className="block font-bold">{shortText(c)}</span>
-                  <span className="block text-quiet">{TYPE_NAME[c.type]}, {dateText(c.createdAt)}. {whoText(c.case)}</span>
-                </Card>
-              </li>
-            ))}
+            {group(checks).map((g) =>
+              g.pairId ? (
+                <li key={g.pairId}>
+                  <Card to={`/both/${g.pairId}`}>
+                    <span className="block font-bold">{bothShort(g.items)}</span>
+                    <span className="block text-quiet">Both checks, {dateText(g.items.at(-1)!.createdAt)}. {whoText(g.items[0]!.case)}</span>
+                  </Card>
+                </li>
+              ) : (
+                <li key={g.items[0]!.id}>
+                  <Card to={`/checks/${g.items[0]!.id}`}>
+                    <span className="block font-bold">{shortText(g.items[0]!)}</span>
+                    <span className="block text-quiet">{TYPE_NAME[g.items[0]!.type]}, {dateText(g.items[0]!.createdAt)}. {whoText(g.items[0]!.case)}</span>
+                  </Card>
+                </li>
+              ),
+            )}
           </ul>
         )}
         {!!checks?.length && (
