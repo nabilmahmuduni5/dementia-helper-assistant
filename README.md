@@ -9,7 +9,7 @@ Helps people look for signs of dementia and decide when to see a doctor. It neve
 | 3 | Speech check: describe a picture aloud or upload a recording, checks of the sound, progress, result | FR-16 to FR-20 |
 | 4 | Results: the same wording everywhere, how often the model was wrong, model version, one-page PDF for the doctor | FR-21 to FR-23, FR-30 to FR-32 |
 | 5 | "How the checks work" with the four thesis studies, a page per model, and administration: users, model versions, activity log | FR-24 to FR-29 |
-| 8 | Both checks: MRI and speech for the same person, side by side, with a cautious either-positive rule (not late fusion) | FR-22 |
+| 6 | Both checks: MRI and speech for the same person, side by side, with a cautious either-positive rule (not late fusion) | FR-22 |
 
 All requirements of the SRS are built.
 
