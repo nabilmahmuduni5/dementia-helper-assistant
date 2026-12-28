@@ -9,7 +9,7 @@ Helps people look for signs of dementia and decide when to see a doctor. It neve
 | 3 | Speech check: describe a picture aloud or upload a recording, checks of the sound, progress, result | FR-16 to FR-20 |
 | 4 | Results: the same wording everywhere, how often the model was wrong, model version, one-page PDF for the doctor | FR-21 to FR-23, FR-30 to FR-32 |
 | 5 | "How the checks work" with the four thesis studies, a page per model, and administration: users, model versions, activity log | FR-24 to FR-29 |
-| 6 | Both checks: MRI and speech for the same person, side by side, with a cautious either-positive rule (not late fusion) | FR-22 |
+| 8 | Both checks: MRI and speech for the same person, side by side, with a cautious either-positive rule (not late fusion) | FR-22 |
 
 All requirements of the SRS are built.
 
@@ -61,9 +61,29 @@ Things to know:
 - For password-reset emails, put the address in `APP_URL` in `.env` and restart `npm start`.
 - Anyone with the address can open the app. Share it only with people who test it.
 
-### Online all the time (later)
+### Online all the time, on every device
 
-`render.yaml` puts the app on Render with a free MongoDB Atlas database (see "MongoDB Atlas" below). The speech check stays off online, because it needs about 2 GB of memory and the ADReSSo data owner's permission. Settle the OASIS-3 and ADReSSo data permissions with your supervisor before the app is online for other people.
+The app goes online in two parts, both free:
+
+- **Render** runs the website and the database connection (`render.yaml`), with **MongoDB Atlas** as the database (see "MongoDB Atlas" below).
+- **A private Hugging Face Space** runs the speech check (2 CPUs and 16 GB of memory on the free plan). Render's free plan is too small for WavLM.
+
+Settle the OASIS-3 and ADReSSo data permissions with your supervisor before the app is online for other people. The speech model is made from ADReSSo data: put it only in a **private** Space, and only with the data owner's permission.
+
+#### Speech check online (Hugging Face Space)
+
+1. On your computer, with `speech-model.json` in `ml-service/model/`, run `npm run speech:space`. It makes the folder `speech-space/` (never commit it).
+2. On huggingface.co: **New Space**, choose **Docker** and **Blank**, hardware **CPU basic (free)**, and **Private**.
+3. In the Space: **Files**, **Add file**, **Upload files**, and drag in everything inside `speech-space/`, the `model` folder too. Press **Commit**.
+4. In the Space's **Settings**, **Variables and secrets**, add the secret `SPEECH_SERVICE_KEY` with a long random text (for example from `npm run speech:key`, or any 40+ letters and digits).
+5. Wait until the Space says **Running** (the first build takes about 10 minutes).
+6. In your Hugging Face account: **Settings**, **Access Tokens**, make a token with **Read** rights.
+7. In Render, under **Environment**, set:
+   - `SPEECH_SERVICE_URL`: the Space's address, `https://<your-name>-<space-name>.hf.space` (under the Space's "⋮" menu, **Embed this Space**, "Direct URL")
+   - `SPEECH_SERVICE_KEY`: the same text as in step 4
+   - `SPEECH_SERVICE_TOKEN`: the token from step 6
+
+A free Space goes to sleep after 2 days without use. The first speech check after that says "not ready yet" for a few minutes while it wakes up.
 
 ### Full test
 

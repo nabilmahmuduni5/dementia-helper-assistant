@@ -12,7 +12,7 @@ type VolumeKey = "intracranialVolume" | "cortexVolume" | "totalGrayVolume" | "wh
 /** Words that name each volume, most specific first. Lines are matched in lower case, with symbols turned into spaces. */
 const LABELS: [VolumeKey, string[]][] = [
   ["intracranialVolume", ["estimatedtotalintracranialvol", "estimated total intracranial", "total intracranial", "intracranial volume", "intracranial cavity", "intracranial", "etiv", "icv", "tiv"]],
-  ["cortexVolume", ["cortexvol", "cortical gray matter", "cortical grey matter", "cerebral cortex", "cortex volume", "cortex"]],
+  ["cortexVolume", ["cortexvol", "cortical gray matter", "cortical grey matter", "cortical gray", "cortical grey", "cortical gm", "cerebral cortex", "cortex volume", "cortex"]],
   ["totalGrayVolume", ["totalgrayvol", "total gray matter", "total grey matter", "gray matter", "grey matter"]],
   ["whiteMatterVolume", ["cerebralwhitemattervol", "corticalwhitemattervol", "cerebral white matter", "cortical white matter", "white matter"]],
 ];
@@ -40,6 +40,39 @@ function toMm3(key: NumberKey, raw: number, after: string): { value: number; not
   return null;
 }
 
+/** FreeSurfer "# Measure" lines, by their exact short names. Left/right lines (lhCortexVol ...) and ratios are never taken. */
+const MEASURES: Record<string, VolumeKey> = {
+  eTIV: "intracranialVolume", CortexVol: "cortexVolume", TotalGrayVol: "totalGrayVolume",
+  CerebralWhiteMatterVol: "whiteMatterVolume", CorticalWhiteMatterVol: "whiteMatterVolume",
+};
+
+function readAseg(text: string): ReportReading {
+  const values: MriInputs = { ...EMPTY_INPUTS };
+  const found: FoundValue[] = [];
+  let left: { v: number; from: string } | null = null;
+  let right: { v: number; from: string } | null = null;
+  for (const raw of text.split(/\r?\n/)) {
+    const m = raw.match(/^#\s*Measure\s+([^,]+),\s*([^,]+),\s*[^,]*,\s*([\d.]+)\s*,\s*mm\^3/);
+    const key = m && MEASURES[m[2]!.trim()];
+    if (m && key && !found.some((f) => f.key === key)) {
+      values[key] = Math.round(Number(m[3]));
+      found.push({ key, value: values[key]!, from: raw.trim().slice(0, 140) });
+    }
+    const row = raw.match(/^\s*\d+\s+\d+\s+\d+\s+([\d.]+)\s+(Left|Right)-Hippocampus\b/);
+    if (row) {
+      if (row[2] === "Left") left ??= { v: Number(row[1]), from: raw.trim() };
+      else right ??= { v: Number(row[1]), from: raw.trim() };
+    }
+  }
+  if (left && right) {
+    values.hippocampalVolume = Math.round(left.v + right.v);
+    found.push({ key: "hippocampalVolume", value: values.hippocampalVolume, from: `${left.from}  +  ${right.from}`, note: "left and right added up" });
+  }
+  const order = Object.keys(EMPTY_INPUTS);
+  found.sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  return { values, found };
+}
+
 function readText(text: string): ReportReading {
   const values: MriInputs = { ...EMPTY_INPUTS };
   const found: FoundValue[] = [];
@@ -53,7 +86,8 @@ function readText(text: string): ReportReading {
   let right: { v: number; from: string; note?: string } | null = null;
 
   for (const raw of lines) {
-    const line = clean(raw);
+    // "white matter (including lesions)" is all white matter, so the word "lesions" does not rule it out there
+    const line = clean(raw).replace(/including lesions?/, "");
     if (!line) continue;
 
     // FreeSurfer aseg.stats table: Index SegId NVoxels Volume_mm3 StructName ...
@@ -86,7 +120,8 @@ function readText(text: string): ReportReading {
       for (const [key, words] of LABELS) {
         const word = words.find((w) => line.includes(w));
         if (!word || found.some((f) => f.key === key)) continue;
-        if (key === "totalGrayVolume" && /cortical|cortex|subcortical/.test(line)) continue;
+        if (key === "totalGrayVolume" && /cortical|cortex|subcortical|cerebellar|cerebellum/.test(line)) continue;
+        if (key === "cortexVolume" && /subcortical|cerebellar|cerebellum/.test(line)) continue;
         if (key === "whiteMatterVolume" && /cerebellum|cerebellar/.test(line)) continue;
         // In aseg.stats "# Measure" lines the number comes after the names; elsewhere right after the label
         const got = numberWithUnit(line.slice(line.indexOf(word) + word.length));
@@ -119,7 +154,8 @@ export function readMriReport(text: string, name = ""): ReportReading {
     const r = readMriCsv(text);
     return { values: r.values, found: r.found.map((key) => ({ key, value: r.values[key] as number | string, from: "CSV file" })), problem: r.problem };
   }
-  const r = readText(text);
+  // A FreeSurfer stats file is read by its exact names; anything else by the words on each line
+  const r = /^#\s*Measure\s/m.test(text) || /Left-Hippocampus/.test(text) ? readAseg(text) : readText(text);
   if (!r.found.some((f) => ["intracranialVolume", "cortexVolume", "totalGrayVolume", "whiteMatterVolume", "hippocampalVolume"].includes(f.key))) {
     return { ...r, problem: "We found no brain volumes in this report. A written report (\"mild atrophy\") has none. Ask the scan centre for a volume report, or type the numbers." };
   }

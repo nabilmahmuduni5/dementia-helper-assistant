@@ -11,6 +11,11 @@ dist/
 Thumbs.db
 *.log
 
-dementia-helper-stage*/
-.env
-node_modules/
+# The speech service with your model, made by "npm run speech:space" (ADReSSo data: never commit)
+speech-space/
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.onnx
+*.gguf

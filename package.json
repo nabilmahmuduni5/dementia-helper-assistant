@@ -20,6 +20,8 @@
     "build": "npm run build -w frontend",
     "speech:setup": "node scripts/speech-setup.mjs",
     "test:speech": "node scripts/speech-test.mjs",
+    "speech:space": "node scripts/speech-space.mjs",
+    "speech:key": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('hex'))\"",
     "make-admin": "npm run make-admin -w backend --",
     "summarise": "node scripts/summarise-checks.mjs",
     "start": "npm run build && npm run serve",

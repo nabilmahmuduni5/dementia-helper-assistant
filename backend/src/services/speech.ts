@@ -16,8 +16,12 @@ export interface SpeechModelInfo {
   result: { cutoff: number; foundSignsInAD: number; foundSignsInCN: number };
 }
 
+// Online the service is a private Hugging Face Space, which also needs an access token
+const tokenHeader: Record<string, string> = config.SPEECH_SERVICE_TOKEN ? { authorization: `Bearer ${config.SPEECH_SERVICE_TOKEN}` } : {};
 const call = (path: string, init: RequestInit = {}) =>
-  fetch(config.SPEECH_SERVICE_URL + path, { ...init, headers: { ...init.headers, "x-service-key": config.SPEECH_SERVICE_KEY }, signal: AbortSignal.timeout(20_000) });
+  fetch(config.SPEECH_SERVICE_URL.replace(/\/+$/, "") + path, {
+    ...init, headers: { ...init.headers, ...tokenHeader, "x-service-key": config.SPEECH_SERVICE_KEY }, signal: AbortSignal.timeout(20_000),
+  });
 
 type ModelInfo = SpeechModelInfo;
 export const toAbout = (i: ModelInfo): SpeechAbout => ({
