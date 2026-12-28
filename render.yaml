@@ -1,5 +1,6 @@
 # Optional: put the app online on Render (https://render.com) with this file ("Blueprint").
-# The speech check stays off online: it needs about 2 GB of memory and the ADReSSo data owner's permission.
+# The speech check runs separately, in a private Hugging Face Space (README, "Speech check online").
+# Without the three SPEECH_ settings the rest of the app works and the speech check says it is not ready.
 services:
   - type: web
     name: dementia-helper-assistant
@@ -23,3 +24,9 @@ services:
         sync: false
       - key: EMAIL_PASSWORD
         sync: false
+      - key: SPEECH_SERVICE_URL
+        sync: false        # your Space's address, such as https://yourname-dementia-speech.hf.space
+      - key: SPEECH_SERVICE_KEY
+        sync: false        # the same long random text you put in the Space's secret SPEECH_SERVICE_KEY
+      - key: SPEECH_SERVICE_TOKEN
+        sync: false        # a Hugging Face access token with "read" rights

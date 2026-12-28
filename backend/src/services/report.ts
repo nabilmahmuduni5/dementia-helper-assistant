@@ -2,7 +2,8 @@
 import PDFDocument from "pdfkit";
 import {
   CHECK_NAME, diagnosisNote, estimateText, fmt, INPUT_LABELS, NEXT_STEP_TITLE, nextStep, NOT_A_DIAGNOSIS, NUMBER_INPUTS,
-  performanceText, REASON_LABELS, RESULT_TITLE, SEPARATE, URGENT, type CheckKind, type MriInputs, type Performance, type ResultKind,
+  performanceText, REASON_LABELS, RESULT_TITLE, SEPARATE, URGENT, BOTH_TEXT, bothNextStep, TOO_DIFFERENT,
+  type BothSummary, type CheckKind, type MriInputs, type Performance, type ResultKind,
 } from "@app/shared";
 
 export interface ReportCheck {
@@ -58,6 +59,36 @@ export function reportContent(c: ReportCheck, a: ReportAbout): ReportContent {
         lines: [
           `${a.method}. ${a.trainedOn} Area under the ROC curve on unseen people: ${a.auc.toFixed(3)}. It compares Alzheimer's disease with cognitively normal people only, and was not tested in another hospital.`,
           `${SEPARATE(c.type)} Model version: ${c.modelVersion}.`,
+        ],
+      },
+    ],
+    footer: "Made by the Dementia Helper Assistant, a student thesis project. It is not a medical device and does not replace a doctor.",
+  };
+}
+
+/** "Both checks": both results side by side, on one page. Never one combined number (FR-22). */
+export function bothReportContent(mri: ReportCheck, mriAbout: ReportAbout, speech: ReportCheck | null, speechAbout: ReportAbout | null, summary: BothSummary): ReportContent {
+  const line = (c: ReportCheck, a: ReportAbout) =>
+    `${RESULT_TITLE[c.result]}. The check's estimate: ${estimateText(c.probability)}; estimates of ${Math.round(a.cutoff * 100)} in 100 or more count as signs. ${performanceText(a, c.type)}`;
+  const speechLine = !speech || !speechAbout
+    ? summary.notes.join(" ")
+    : speech.result === ("tooDifferent" as ResultKind) ? `No result. ${TOO_DIFFERENT.why}` : line(speech, speechAbout);
+  const s = speech?.inputs as { seconds?: number; speechSeconds?: number } | undefined;
+  return {
+    title: "Result of both checks: MRI and speech",
+    meta: [`Date of the checks: ${date(mri.createdAt)}`, `Person: ${mri.case.code}, ${WHO[mri.case.forWhom]}`, "Name (written by hand): ______________________________"],
+    result: summary.title,
+    sections: [
+      { heading: NEXT_STEP_TITLE, lines: [bothNextStep(summary, mri.result), URGENT, ...summary.notes.filter((n) => n.startsWith("The checks disagree"))] },
+      { heading: "MRI check", lines: [line(mri, mriAbout)] },
+      { heading: "Speech check", lines: [speechLine, ...(s?.seconds ? [`Recording: ${clock(s.seconds)} long. It was deleted as soon as the result was ready.`] : [])] },
+      { heading: NOT_A_DIAGNOSIS, lines: [`Only a doctor can find out what causes memory problems. ${BOTH_TEXT.notCombined}`] },
+      {
+        heading: "For the doctor",
+        lines: [
+          `MRI: ${mriAbout.method}. ${mriAbout.trainedOn} AUC on unseen people: ${mriAbout.auc.toFixed(3)}. Model ${mri.modelVersion}.`,
+          ...(speech && speechAbout ? [`Speech: ${speechAbout.method}. ${speechAbout.trainedOn} AUC on unseen people: ${speechAbout.auc.toFixed(3)}. Model ${speech.modelVersion}.`] : []),
+          "Both compare Alzheimer's disease with cognitively normal people only, and were not tested in another hospital. Either-positive rule: signs in either check lead to the advice to see a doctor.",
         ],
       },
     ],

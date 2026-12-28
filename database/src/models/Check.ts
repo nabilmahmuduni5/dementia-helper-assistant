@@ -25,6 +25,8 @@ const checkSchema = new Schema(
     distance: { type: Schema.Types.Mixed, default: null },
     topReasons: { type: [{ input: String, direction: { type: String, enum: ["raises", "lowers"] }, _id: false }], default: [] },
     modelVersion: { type: String, default: "" },
+    /** "Both checks": the MRI check and the speech check of one session share this id */
+    pairId: { type: String, default: null, index: true },
     /** For speech checks: how well the model did in the thesis tests, as it was when this check ran */
     about: { type: Schema.Types.Mixed, default: null },
   },

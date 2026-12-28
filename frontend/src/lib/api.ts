@@ -82,7 +82,7 @@ export type ForWhom = "me" | "other" | "example";
 export interface CaseInfo { id: string; code: string; forWhom: ForWhom }
 export type CheckType = "mri" | "speech";
 export type Status = "processing" | "done" | "failed";
-export interface CheckSummary { id: string; createdAt: string; type: CheckType; status: Status; result: "signs" | "noClearSigns" | "tooDifferent" | null; case: CaseInfo }
+export interface CheckSummary { id: string; createdAt: string; type: CheckType; status: Status; result: "signs" | "noClearSigns" | "tooDifferent" | null; pairId: string | null; case: CaseInfo }
 export interface SpeechInputs { seconds: number; speechSeconds: number; consentAt: string; english: true }
 export interface Check extends CheckSummary {
   progress: number;
@@ -100,3 +100,13 @@ export interface About { version: string; people: number; visits: number; adShar
 export interface SpeechAbout { version: string; speakers: number; auc: number; accuracy: number; cutoff: number; foundSignsInAD: number; foundSignsInCN: number; wrong?: number }
 export interface CheckAnswer { check: Check; about: About & SpeechAbout }
 export type SpeechStatus = { available: true; about: SpeechAbout } | { available: false; reason: "OFF" | "LOADING" | "NO_MODEL" | "OLD_MODEL" | "LOAD_FAILED" };
+
+// "Both checks": an MRI and a speech check of one session, side by side
+import type { BothSummary } from "@app/shared";
+export interface PairAnswer {
+  pairId: string;
+  case: CaseInfo;
+  summary: BothSummary;
+  mri: CheckAnswer;
+  speech: CheckAnswer | null;
+}

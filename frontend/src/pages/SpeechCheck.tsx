@@ -7,7 +7,7 @@ import { request, type CheckAnswer, type SpeechStatus } from "../lib/api.ts";
 import { AudioProblem, clock, MAX_SECONDS, MIN_SECONDS, prepare, type Prepared } from "../lib/audio.ts";
 import { useSubmit } from "../lib/useSubmit.ts";
 
-interface Start { forWhom?: "me" | "other"; caseId?: string; code?: string }
+interface Start { forWhom?: "me" | "other" | "example"; caseId?: string; code?: string; pairId?: string }
 type Phase = "ready" | "recording" | "preparing" | "recorded";
 
 const WHY_OFF = {
@@ -47,7 +47,8 @@ export function SpeechCheck() {
   if (!status.available) {
     return (
       <Screen title="The speech check is not ready" text={<p>{WHY_OFF[status.reason]}</p>}>
-        <ButtonLink to="/account">Back to my checks</ButtonLink>
+        {start.pairId && <ButtonLink to={`/both/${start.pairId}`}>See the MRI result</ButtonLink>}
+        <ButtonLink look={start.pairId ? "second" : "main"} to="/account">Back to my checks</ButtonLink>
       </Screen>
     );
   }
@@ -112,9 +113,12 @@ export function SpeechCheck() {
 
   const send = () => run(async () => {
     if (!prepared || !consentOk()) return;
-    const q = new URLSearchParams({ consent: "yes", english: "yes", ...(start.caseId ? { caseId: start.caseId } : { forWhom: start.forWhom! }) });
+    const q = new URLSearchParams({
+      consent: "yes", english: "yes",
+      ...(start.pairId ? { pairId: start.pairId } : start.caseId ? { caseId: start.caseId } : { forWhom: start.forWhom === "other" ? "other" : "me" }),
+    });
     const r = await request<CheckAnswer>("POST", `/api/checks/speech?${q}`, prepared.wav);
-    navigate(`/checks/${r.check.id}`, { replace: true });
+    navigate(start.pairId ? `/both/${start.pairId}` : `/checks/${r.check.id}`, { replace: true });
   });
 
   const again = () => { setPrepared(null); setPlayUrl(undefined); setPhase("ready"); setProblem(undefined); };
@@ -125,7 +129,7 @@ export function SpeechCheck() {
       petals={{ ready: 2, recording: 3, preparing: 4, recorded: 5 }[phase]}
       text={
         <>
-          {start.code && <p>Checking {start.code.replace("-", "\u2011")} again.</p>}
+          {start.pairId ? <p className="font-bold text-quiet">Part 2 of 2: speech check</p> : start.code && <p>Checking {start.code.replace("-", "\u2011")} again.</p>}
           <p>Tell us everything you see happening in the picture, in English. Talk for 1 to 2 minutes, as you normally would. There are no right or wrong answers.</p>
         </>
       }
@@ -189,7 +193,9 @@ export function SpeechCheck() {
         </div>
       )}
 
-      {phase !== "recording" && <ButtonLink look="second" to="/account">Cancel</ButtonLink>}
+      {phase !== "recording" && (start.pairId
+        ? <ButtonLink look="second" to={`/both/${start.pairId}`}>Skip the speech check</ButtonLink>
+        : <ButtonLink look="second" to="/account">Cancel</ButtonLink>)}
     </Screen>
   );
 }

@@ -1,0 +1,9 @@
+# Title Segmentation Statistics
+# EXAMPLE FOR TESTING: invented numbers that belong to nobody
+# Measure Cortex, CortexVol, Total cortical gray matter volume, 395000.000000, mm^3
+# Measure CerebralWhiteMatter, CerebralWhiteMatterVol, Total cerebral white matter volume, 432000.000000, mm^3
+# Measure TotalGray, TotalGrayVol, Total gray matter volume, 540000.000000, mm^3
+# Measure EstimatedTotalIntraCranialVol, eTIV, Estimated Total Intracranial Volume, 1510000.000000, mm^3
+# ColHeaders  Index SegId NVoxels Volume_mm3 StructName normMean normStdDev normMin normMax normRange
+ 12  17     3150     3150.0  Left-Hippocampus             76.1      9.9     29.0   109.0    80.0
+ 27  53     3250     3250.0  Right-Hippocampus            76.7     10.0     34.0   113.0    79.0

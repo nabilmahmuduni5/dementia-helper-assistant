@@ -1,13 +1,14 @@
+import { randomUUID } from "node:crypto";
 import express, { Router } from "express";
 import { CaseModel, CheckModel, mongoose, UserModel } from "@app/database";
-import { judge, type MriInputs } from "@app/shared";
+import { combine, judge, type MriInputs, type Outcome } from "@app/shared";
 import { z } from "zod";
 import { AppError, parse } from "../middleware/errors.ts";
 import { currentUser, requireLogin } from "../middleware/login.ts";
 import { audit } from "../services/audit.ts";
 import { activeVersion } from "../services/models.ts";
 import { MRI_MODELS, mriModel, predictMri, type MriModel } from "../services/mri.ts";
-import { renderReport, reportContent, type ReportAbout, type ReportCheck } from "../services/report.ts";
+import { bothReportContent, renderReport, reportContent, type ReportAbout, type ReportCheck } from "../services/report.ts";
 import { followSpeechJob, RecordingProblem, speechStatus, startSpeechJob } from "../services/speech.ts";
 
 const num = z.number().nullable();
@@ -16,6 +17,8 @@ const checkSchema = z.object({
   caseId: z.string().optional(),
   forWhom: z.enum(["me", "other", "example"]).optional(),
   consent: z.boolean().optional(),
+  /** "Both checks": this MRI check starts a session that the speech check joins */
+  pair: z.boolean().optional(),
   inputs: z.object({
     intracranialVolume: num, cortexVolume: num, totalGrayVolume: num, whiteMatterVolume: num, hippocampalVolume: num,
     age: num, education: num,
@@ -45,6 +48,7 @@ const checkOut = (k: CheckDoc, c: CaseDoc) => ({
   topReasons: k.topReasons,
   modelVersion: k.modelVersion,
   distance: k.distance as null | { tooDifferent: boolean; t2: number; q: number; t2Limit: number; qLimit: number },
+  pairId: k.pairId,
 });
 /** What the result screen says about how well the model did in the thesis tests (FR-21). */
 /** What the result screen says about how well an MRI model version did in the thesis tests (FR-21) */
@@ -109,6 +113,8 @@ const speechQuery = z.object({
   forWhom: z.enum(["me", "other"]).optional(),
   consent: z.literal("yes", { error: "The speaker must agree to the recording." }),
   english: z.literal("yes", { error: "The speech check works only in English." }),
+  /** "Both checks": joins the session that an MRI check started */
+  pairId: z.uuid().optional(),
 });
 
 export function checkRoutes() {
@@ -123,7 +129,7 @@ export function checkRoutes() {
     res.json({
       checks: checks.flatMap((k) => {
         const c = cases.get(String(k.caseId));
-        return c ? [{ id: k.id as string, createdAt: k.createdAt, type: k.type, status: k.status, result: k.result, case: caseOut(c) }] : [];
+        return c ? [{ id: k.id as string, createdAt: k.createdAt, type: k.type, status: k.status, result: k.result, pairId: k.pairId, case: caseOut(c) }] : [];
       }),
     });
   });
@@ -146,6 +152,7 @@ export function checkRoutes() {
       inputs: body.inputs,
       warnings: Object.keys(warnings),
       modelVersion: model.info.version,
+      pairId: body.pair ? randomUUID() : null,
       ...prediction,
     });
     await audit(user._id, "check_created", check.id as string, "mri");
@@ -188,6 +195,8 @@ export function checkRoutes() {
     const user = currentUser(req);
     const q = parse(speechQuery, req.query);
     if (!Buffer.isBuffer(req.body) || !req.body.length) throw new AppError(400, "NO_RECORDING", "No recording arrived. Please record again.", { recording: "No recording arrived. Please record again." });
+    const paired = q.pairId ? await CheckModel.findOne({ pairId: q.pairId, ownerId: user._id, type: "mri" }) : null;
+    if (q.pairId && !paired) throw new AppError(404, "NOT_FOUND", "This MRI check was deleted. Start both checks again.");
     const status = await speechStatus();
     if (!status.available) throw new AppError(503, "SPEECH_OFF", "The speech check is not available at the moment. Try again later.");
     let job;
@@ -200,7 +209,7 @@ export function checkRoutes() {
       }
       throw e;
     }
-    const theCase = await findOrMakeCase(user._id, { caseId: q.caseId, forWhom: q.forWhom, consent: true });
+    const theCase = await findOrMakeCase(user._id, paired ? { caseId: String(paired.caseId) } : { caseId: q.caseId, forWhom: q.forWhom, consent: true });
     const check = await CheckModel.create({
       ownerId: user._id,
       caseId: theCase._id,
@@ -210,10 +219,52 @@ export function checkRoutes() {
       stage: "Waiting",
       inputs: { seconds: job.facts.seconds, speechSeconds: job.facts.speechSeconds, consentAt: new Date(), english: true },
       about: status.about,
+      pairId: paired ? q.pairId : null,
     });
     await audit(user._id, "check_created", check.id as string, "speech");
     void followSpeechJob(check.id as string, job.id, status.about);
     res.status(202).json({ check: checkOut(check, theCase), about: status.about });
+  });
+
+  // "Both checks": the MRI check and the newest speech check of one session, side by side, with the rule in shared/src/both.ts
+  async function loadPair(userId: mongoose.Types.ObjectId, pairId: string) {
+    const checks = await CheckModel.find({ pairId, ownerId: userId }).sort({ createdAt: -1 });
+    const mri = checks.find((k) => k.type === "mri");
+    const speech = checks.find((k) => k.type === "speech") ?? null;
+    const theCase = mri && (await CaseModel.findOne({ _id: mri.caseId, ownerId: userId }));
+    if (!mri || !theCase || !mri.result) throw new AppError(404, "NOT_FOUND", "These checks do not exist, or they belong to another account.");
+    const outcome: Outcome = !speech ? "notDone" : speech.status === "processing" ? "processing" : speech.status === "failed" ? "failed" : (speech.result as Outcome);
+    return { mri, speech, theCase, outcome, summary: combine(mri.result as "signs" | "noClearSigns", outcome) };
+  }
+  r.get("/pair/:pairId", async (req, res) => {
+    const p = await loadPair(currentUser(req)._id, req.params.pairId);
+    res.json({
+      pairId: req.params.pairId,
+      case: caseOut(p.theCase),
+      summary: p.summary,
+      mri: { check: checkOut(p.mri, p.theCase), about: mriAbout(mriModel(p.mri.modelVersion)) },
+      speech: p.speech && { check: checkOut(p.speech, p.theCase), about: p.speech.about },
+    });
+  });
+  r.get("/pair/:pairId/report", async (req, res) => {
+    const p = await loadPair(currentUser(req)._id, req.params.pairId);
+    if (p.outcome === "processing") throw new AppError(409, "NOT_READY", "The speech check is still listening. Try again in a minute.");
+    const asReport = (k: CheckDoc) => ({ ...(checkOut(k, p.theCase) as unknown as ReportCheck), createdAt: k.createdAt });
+    const content = bothReportContent(asReport(p.mri), reportAbout(p.mri), p.speech?.status === "done" ? asReport(p.speech) : null, p.speech?.status === "done" ? reportAbout(p.speech) : null, p.summary);
+    const { pdf } = await renderReport(content);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="dementia-helper-${p.theCase.code}-both-${p.mri.createdAt.toISOString().slice(0, 10)}.pdf"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.send(pdf);
+  });
+  r.delete("/pair/:pairId", async (req, res) => {
+    const userId = currentUser(req)._id;
+    const p = await loadPair(userId, req.params.pairId);
+    const checks = await CheckModel.find({ pairId: req.params.pairId, ownerId: userId });
+    await CheckModel.deleteMany({ pairId: req.params.pairId, ownerId: userId });
+    for (const k of checks) await audit(userId, "check_deleted", k.id as string, k.type);
+    if (!(await CheckModel.exists({ caseId: p.theCase._id }))) await CaseModel.deleteOne({ _id: p.theCase._id, ownerId: userId });
+    res.status(204).end();
   });
 
   // FR-08: only the owner can read or delete a check. Others get the same answer as for a missing one.

@@ -27,7 +27,7 @@ Tick each line on a laptop first, then on a phone. Use invented data only.
 | 9 | Start a check → MRI check → Just try it → Next → Next → See the result | One of the two result sentences, "What to do next", "This is not a diagnosis" |
 | 10 | Start an MRI check for "Me" and enter a hippocampus of 0 | Refused with a red message |
 | 11 | Enter 20000 instead | A yellow warning, but you can go on |
-| 12 | Load `frontend/public/example-brain-volumes.csv` with "Fill in from a CSV file" | The form is filled in |
+| 12 | "Read the numbers from a report" with `frontend/public/example-report.pdf`, then `example-aseg.stats` | All five volumes, age and sex are filled in, each with the line it came from |
 | 13 | On a result, press "Download the report for the doctor (PDF)" | A one-page PDF |
 | 14 | Delete a check | It is gone from "Your checks" |
 
@@ -41,6 +41,14 @@ Needs `npm run speech:setup` and `ml-service/model/speech-model.json`.
 | 16 | Record 10 seconds | "Please describe the picture for at least 30 seconds" |
 | 17 | Record 1 to 2 minutes and send it | A progress bar, then a result or "We could not give a result" |
 | 18 | Upload an MP3 or M4A file | Same as 17 |
+
+## Both checks
+
+| # | Do | Expected |
+| --- | --- | --- |
+| 18a | Start a check → Both checks → Me, fill in the MRI numbers, then record | "Part 1 of 2", then "Part 2 of 2", then both results side by side |
+| 18b | Start Both checks again, and press "Skip the speech check" | Only the MRI result counts, with "Do the speech check" |
+| 18c | Download the PDF on the both-checks page | One page with both results |
 
 ## How it works and administration (FR-24 to FR-29)
 

@@ -4,6 +4,7 @@ import { Shell } from "./components/Shell.tsx";
 import { useLogin } from "./lib/login.tsx";
 import { Account } from "./pages/Account.tsx";
 import { AdminLog, AdminModels, AdminUsers } from "./pages/Admin.tsx";
+import { Both } from "./pages/Both.tsx";
 import { CheckFor } from "./pages/CheckFor.tsx";
 import { DeleteAccount } from "./pages/DeleteAccount.tsx";
 import { ForgotPassword, NewPassword } from "./pages/ForgotPassword.tsx";
@@ -39,6 +40,7 @@ export const App = () => (
       <Route path="check/new" element={<For who="user"><CheckFor /></For>} />
       <Route path="check/mri" element={<For who="user"><MriCheck /></For>} />
       <Route path="check/speech" element={<For who="user"><SpeechCheck /></For>} />
+      <Route path="both/:pairId" element={<For who="user"><Both /></For>} />
       <Route path="checks/:id" element={<For who="user"><Result /></For>} />
       <Route path="delete-account" element={<For who="user"><DeleteAccount /></For>} />
       <Route path="how-it-works" element={<HowItWorks />} />

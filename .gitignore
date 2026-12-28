@@ -10,5 +10,12 @@ dist/
 .DS_Store
 Thumbs.db
 *.log
-ml-service/.venv/
-ml-service/model/speech-model.json
+
+# The speech service with your model, made by "npm run speech:space" (ADReSSo data: never commit)
+speech-space/
+*.safetensors
+*.pt
+*.pth
+*.bin
+*.onnx
+*.gguf

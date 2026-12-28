@@ -16,8 +16,11 @@ const parsed = z
     EMAIL_PORT: z.coerce.number().default(465),
     EMAIL_USER: z.string().default(""),
     EMAIL_PASSWORD: z.string().default(""),
-    SPEECH_SERVICE_URL: z.url().default("http://127.0.0.1:8001"),
+    // Empty (as Render leaves a setting you skip): the service on this computer
+    SPEECH_SERVICE_URL: z.union([z.url(), z.literal("")]).default(""),
     SPEECH_SERVICE_KEY: z.string().default(""),
+    // Online: a Hugging Face access token, because the speech service runs in a private Space. Empty on your computer.
+    SPEECH_SERVICE_TOKEN: z.string().default(""),
     // Number of proxies in front of the server once it is online. Needed for correct login limits.
     TRUST_PROXY: z.coerce.number().default(0),
   })
@@ -31,4 +34,5 @@ const data = parsed.data;
 if (!data.APP_URL || (data.NODE_ENV === "production" && data.APP_URL === "http://localhost:5173")) {
   data.APP_URL = data.NODE_ENV === "production" ? `http://localhost:${data.PORT}` : "http://localhost:5173";
 }
+if (!data.SPEECH_SERVICE_URL) data.SPEECH_SERVICE_URL = "http://127.0.0.1:8001";
 export const config = data;

@@ -4,6 +4,7 @@ import type { AddressInfo } from "node:net";
 import type { Express } from "express";
 import request from "supertest";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { EXAMPLE_INPUTS } from "@app/shared";
 
 process.env.NODE_ENV = "test";
 process.env.JWT_SECRET = "test-secret-test-secret-test-secret-1234";
@@ -158,6 +159,45 @@ describe("release 3 speech check", () => {
     const auth = await join("a@example.com");
     Object.assign(fake, { ready: false, problem: "OLD_MODEL" });
     expect((await request(app).get("/api/checks/speech/status").set(auth)).body).toEqual({ available: false, reason: "OLD_MODEL" });
+  });
+
+  it("Both checks: the speech check joins the MRI session, and both appear side by side", async () => {
+    const auth = await join("a@example.com");
+    const mri = (await request(app).post("/api/checks/mri").set(auth).send({ inputs: { ...EXAMPLE_INPUTS, hippocampalVolume: 9800 }, forWhom: "me", pair: true }).expect(201)).body.check;
+    expect(mri.pairId).toMatch(/^[0-9a-f-]{36}$/);
+    let pair = (await request(app).get(`/api/checks/pair/${mri.pairId}`).set(auth).expect(200)).body;
+    expect(pair.summary.kind).toBe("mriOnly");
+    expect(pair.speech).toBeNull();
+
+    const sp = (await upload(auth, `pairId=${mri.pairId}&consent=yes&english=yes`).expect(202)).body.check;
+    expect(sp.case).toEqual(mri.case); // same person, no new code
+    expect((await request(app).get(`/api/checks/pair/${mri.pairId}`).set(auth)).body.summary.kind).toBe("waiting");
+    await request(app).get(`/api/checks/pair/${mri.pairId}/report`).set(auth).expect(409);
+    await waitDone(auth, sp.id);
+    pair = (await request(app).get(`/api/checks/pair/${mri.pairId}`).set(auth).expect(200)).body;
+    expect(pair.mri.check.result).toBe("noClearSigns");
+    expect(pair.speech.check.result).toBe("signs");
+    expect(pair.summary.kind).toBe("signs");
+    expect(pair.summary.notes[0]).toContain("disagree");
+    // the two estimates stay separate: there is no combined number anywhere
+    expect(JSON.stringify(pair.summary)).not.toMatch(/probability|\d\.\d/);
+    const pdf = await request(app).get(`/api/checks/pair/${mri.pairId}/report`).set(auth).expect(200);
+    expect(pdf.headers["content-disposition"]).toContain("both");
+    const list = (await request(app).get("/api/checks").set(auth)).body.checks;
+    expect(list.map((c: { pairId: string }) => c.pairId)).toEqual([mri.pairId, mri.pairId]);
+  });
+
+  it("Both checks: private, and deleted together", async () => {
+    const ana = await join("a@example.com");
+    const ben = await join("b@example.com");
+    const mri = (await request(app).post("/api/checks/mri").set(ana).send({ inputs: EXAMPLE_INPUTS, pair: true }).expect(201)).body.check;
+    await request(app).get(`/api/checks/pair/${mri.pairId}`).set(ben).expect(404);
+    await upload(ben, `pairId=${mri.pairId}&consent=yes&english=yes`).expect(404);
+    await waitDone(ana, (await upload(ana, `pairId=${mri.pairId}&consent=yes&english=yes`).expect(202)).body.check.id);
+    await request(app).delete(`/api/checks/pair/${mri.pairId}`).set(ben).expect(404);
+    await request(app).delete(`/api/checks/pair/${mri.pairId}`).set(ana).expect(204);
+    expect(await db.CheckModel.countDocuments()).toBe(0);
+    expect(await db.CaseModel.countDocuments()).toBe(0);
   });
 
   it("FR-08 keeps speech checks private", async () => {
